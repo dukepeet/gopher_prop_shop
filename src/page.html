@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gopher Prop Shop</title>
+<meta name="claude:search" content="Gopher Prop Shop is a small generator that hands the Go gopher a prop: acoustic, electric and bass guitars, a ukulele, a snare drum, a keyboard, a patchable synth, a microphone, a laptop, a coffee mug, a book or a brush and palette with a beret. You pick a prop, adjust its colour, size, tilt and where the gopher looks against a live preview, then download or copy a layered SVG or save a PNG. You can also load a script file that adds props of your own. It looks like a sticker maker with flat colours and thick slate outlines. Also findable as a gopher generator, mascot maker or avatar builder.">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;600;700&family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: a lit stage on the left that stays put, a column of paper cards on the right; everything drawn the way the gopher is drawn - flat fill, one slate outline, a hard little shadow */
+  --paper:#edf3f7; --card:#ffffff; --ink:#243040; --muted:#5b6a7c; --line:#394655; --edge:#394655;
+  --sky:#96d6ff; --sand:#e1d6b9; --wood:#f1b560; --focus:#1f6feb;
+  --display:"DynaPuff","Baloo 2",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121a24;--card:#1c2733;--ink:#e8eef5;--muted:#9eb0c3;--line:#8197af;--edge:#06090d;--sand:#3b4859;--focus:#ffd27a;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#121a24;--card:#1c2733;--ink:#e8eef5;--muted:#9eb0c3;--line:#8197af;--edge:#06090d;--sand:#3b4859;--focus:#ffd27a;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 clamp(16px,3vw,28px) 36px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+claude-header.top{display:flex;align-items:center;gap:12px;padding:16px 0 14px;--claude-color:var(--ink);--claude-background:transparent;--claude-radius:10px;--claude-font-family:var(--body)}
+.brand{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.brand h1{font-size:clamp(25px,3.4vw,36px);line-height:1;letter-spacing:.2px}
+.brand p{margin:0;color:var(--muted);font-size:14.5px}
+</style>
+<claude-header class="top">
+  <div class="brand">
+    <h1>Gopher Prop Shop</h1>
+    <p>Hand the gopher a prop, tune it, take the SVG.</p>
+  </div>
+</claude-header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,430px);gap:24px;align-items:start}
+.stage-col{position:sticky;top:14px;min-width:0}
+.stage{position:relative;aspect-ratio:1/1;border:2.5px solid var(--line);border-radius:24px;box-shadow:5px 5px 0 var(--edge);overflow:hidden;color:#394655;
+  background:#f6fafc radial-gradient(#c5d3df 1.1px,transparent 1.4px) 0 0/18px 18px}
+.stage[data-bg="night"]{color:#b9c9d9;background:#1b2632 radial-gradient(#33475c 1.1px,transparent 1.4px) 0 0/18px 18px}
+.stage[data-bg="checks"]{background:conic-gradient(#e6ecf1 25%,#fff 0 50%,#e6ecf1 0 75%,#fff 0) 0 0/22px 22px}
+.stage svg{position:absolute;left:14px;top:50px;width:calc(100% - 28px);height:calc(100% - 100px);display:block}
+.artboard{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.5}
+#art{transform-box:fill-box;transform-origin:50% 100%}
+#art.hop{animation:hop .46s cubic-bezier(.3,1.5,.5,1)}
+@keyframes hop{0%{transform:none}32%{transform:translateY(-2.4%) rotate(-1.4deg)}68%{transform:translateY(.6%) rotate(.7deg)}100%{transform:none}}
+.chip{position:absolute;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:3px 9px;font-size:12.5px;font-weight:700;box-shadow:2px 2px 0 var(--edge);max-width:calc(100% - 24px)}
+#art-title{left:12px;top:12px;max-width:calc(100% - 200px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#readout{left:12px;bottom:12px;font-family:var(--mono);font-weight:400;font-size:11.5px;font-variant-numeric:tabular-nums}
+.seg{position:absolute;right:12px;top:12px;display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:2px 2px 0 var(--edge);background:var(--card)}
+.seg button{appearance:none;border:0;background:transparent;padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--sky);color:#1f2a38}
+#shuffle{position:absolute;right:12px;bottom:12px}
+@media (max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);gap:18px}
+  .stage-col{top:8px;z-index:5}
+  .stage{aspect-ratio:10/9;border-radius:18px}
+  .stage svg{top:46px;height:calc(100% - 92px)}
+  #art-title{display:none}
+}
+@media (max-width:520px){#readout .extra{display:none}}
+</style>
+<main>
+  <section class="stage-col" aria-label="Preview">
+    <div class="stage" id="stage" data-bg="mat">
+      <svg id="stage-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gopher preview" viewBox="0 0 422 498" preserveAspectRatio="xMidYMid meet"><rect id="artboard" class="artboard" x="0" y="0" width="422" height="498" rx="6"/><g id="art"></g></svg>
+      <div class="chip" id="art-title"></div>
+      <div class="seg" role="group" aria-label="Backdrop">
+        <button type="button" id="bg-mat" data-bg="mat" aria-pressed="true">Light</button>
+        <button type="button" id="bg-night" data-bg="night" aria-pressed="false">Dark</button>
+        <button type="button" id="bg-checks" data-bg="checks" aria-pressed="false">Checks</button>
+      </div>
+      <div class="chip" id="readout"><span id="ro-size"></span><span class="extra" id="ro-layers"></span><span id="ro-bytes"></span></div>
+      <button type="button" class="btn small" id="shuffle">Shuffle</button>
+    </div>
+  </section>
+
+  <div class="panel">
+<style>
+.panel{display:grid;gap:18px;min-width:0}
+.card{background:var(--card);border:2.5px solid var(--line);border-radius:18px;box-shadow:4px 4px 0 var(--edge);padding:14px 16px 16px;min-width:0}
+.card h2{font-size:19px;line-height:1.15}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.btn{appearance:none;cursor:pointer;font-weight:800;font-size:14px;line-height:1.2;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:12px;padding:9px 14px;box-shadow:3px 3px 0 var(--edge);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--edge)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--edge)}
+.btn.primary{background:var(--wood);color:#1f2a38}
+.btn.small{font-size:12.5px;padding:4px 10px;border-width:2px;border-radius:10px;box-shadow:2px 2px 0 var(--edge)}
+.btn[hidden]{display:none}
+.group-label{margin:12px 0 6px;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.props{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:9px}
+.prop{appearance:none;cursor:pointer;display:grid;gap:3px;justify-items:center;align-content:start;min-width:0;padding:4px 4px 6px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;box-shadow:2px 2px 0 var(--edge);transition:transform .08s,box-shadow .08s,background .12s}
+.prop img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:#f6fafc;border-radius:8px}
+.prop span{font-size:12px;font-weight:700;line-height:1.15;text-align:center;text-wrap:balance;overflow-wrap:anywhere;max-width:100%}
+.prop:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--edge)}
+.prop:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--edge)}
+.prop[aria-pressed="true"]{background:var(--sky);color:#1f2a38}
+.own{margin-top:16px;padding-top:14px;border-top:2px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+.own label.btn{display:inline-block}
+.own-hint{margin:8px 0 0;font-size:13px;color:var(--muted);max-width:60ch}
+#own-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+#own-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700}
+#own-list li span{min-width:0;overflow-wrap:anywhere}
+#own-list li small{font-weight:400;color:var(--muted)}
+#own-status{margin:6px 0 0;font-size:13px;color:var(--muted);min-height:1.2em}
+#own-status:empty{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.own:focus-within label.btn{outline:3px solid var(--focus);outline-offset:2px}
+</style>
+    <section class="card" aria-labelledby="h-pick">
+      <h2 id="h-pick">Pick a prop</h2>
+      <div id="picker"></div>
+      <div class="own">
+        <input type="file" id="own-file" class="sr-only" accept=".js,text/javascript">
+        <label class="btn small" for="own-file">Load your own props…</label>
+        <p class="own-hint">A prop file is a script that adds props, such as your own instruments; the README on GitHub says how to write one. It runs in this page, so only load files you wrote or trust. This browser remembers the files you load.</p>
+        <ul id="own-list"></ul>
+        <p id="own-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+<style>
+.field{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;margin-top:13px}
+.field-label{font-weight:700;font-size:13.5px}
+.val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.swatches{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:9px;padding:2px 0}
+.swatch{appearance:none;position:relative;width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--c);cursor:pointer;box-shadow:2px 2px 0 var(--edge);overflow:hidden}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 3px var(--card),0 0 0 5.5px var(--line)}
+.swatch.custom{background:conic-gradient(#e2574c,#f2c53d,#3fa68c,#3b82c4,#7a5aa6,#e2574c)}
+.swatch.custom input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer;border:0;padding:0}
+.swatch.custom:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+input[type=range]{grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:26px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:7px;background:var(--sand);border:2px solid var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:7px;background:var(--sand);border:2px solid var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--sky);border:2px solid var(--line);box-shadow:2px 2px 0 var(--edge)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--sky);border:2px solid var(--line);box-shadow:2px 2px 0 var(--edge)}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:14px;cursor:pointer;width:fit-content}
+.toggle input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:44px;height:26px;margin:0;border-radius:14px;border:2px solid var(--line);background:var(--card);cursor:pointer;box-shadow:2px 2px 0 var(--edge);transition:background .12s}
+.toggle input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--sand);border:2px solid var(--line);transition:transform .12s}
+.toggle input:checked{background:var(--sky)}
+.toggle input:checked::after{transform:translateX(18px)}
+.choices{grid-column:1/-1;display:flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:2px 2px 0 var(--edge);background:var(--card);width:fit-content;max-width:100%}
+.choices button{appearance:none;border:0;background:transparent;color:var(--ink);font-size:13px;font-weight:700;padding:5px 12px;cursor:pointer}
+.choices button+button{border-left:2px solid var(--line)}
+.choices button[aria-pressed="true"]{background:var(--sky);color:#1f2a38}
+.field.face{margin-top:16px;padding-top:12px;border-top:2px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+</style>
+    <section class="card" aria-labelledby="h-tune">
+      <div class="card-head">
+        <h2 id="h-tune">Tune it</h2>
+        <button type="button" class="btn small" id="reset">Reset</button>
+      </div>
+      <div id="controls"></div>
+    </section>
+
+<style>
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.png-size{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;font-weight:700}
+.png-size select{font-weight:400;font-family:var(--mono);font-size:12.5px;padding:4px 6px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.png-size[hidden]{display:none}
+#status,#save-hint{margin:10px 0 0;font-size:13.5px;color:var(--muted);min-height:1.45em}
+#save-hint[hidden]{display:none}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:700;font-size:13.5px;width:fit-content}
+textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font-family:var(--mono);font-size:11.5px;line-height:1.4;resize:vertical}
+</style>
+    <section class="card" aria-labelledby="h-take">
+      <h2 id="h-take">Take it home</h2>
+      <div class="actions">
+        <button type="button" class="btn primary" id="dl-svg" hidden>Download SVG</button>
+        <button type="button" class="btn" id="dl-png" hidden>Download PNG</button>
+        <button type="button" class="btn" id="copy-svg">Copy SVG</button>
+      </div>
+      <div class="png-size" id="png-field" hidden>
+        <label for="png-size">PNG size</label>
+        <select id="png-size"></select>
+      </div>
+      <p id="save-hint" hidden>Saving files is not available in this view. Copy the SVG and paste it into a file named gopher.svg.</p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <details id="source">
+        <summary>SVG source</summary>
+        <textarea id="source-text" rows="9" readonly spellcheck="false" aria-label="SVG source"></textarea>
+      </details>
+    </section>
+
+<style>
+.credits{margin:2px 4px 0;font-size:13px;color:var(--muted);max-width:62ch}
+.credits a{color:inherit;font-weight:700}
+</style>
+    <p class="credits">The gopher is drawn by Egon Elbre and shared as public domain artwork (CC0) in <a href="https://github.com/egonelbre/gophers">egonelbre/gophers</a>; the props and hand poses are drawn in code here. The Go gopher was designed by <a href="https://go.dev/blog/gopher">Renee French</a>. Each SVG keeps its layers, so it opens cleanly in Inkscape. Source and licence: <a href="https://github.com/dukepeet/gopher-prop-shop">dukepeet/gopher-prop-shop</a>.</p>
+  </div>
+</main>
+</div>
+
+<script>
+/*__BASE__*/
+</script>
+<script>
+/*__ENGINE__*/
+</script>
+<script>
+/*__PROPS__*/
+</script>
+<script>
+(function () {
+  'use strict';
+  var G = window.GopherGen, d = document;
+  function $(id) { return d.getElementById(id); }
+  function h(tag, attrs, kids) {
+    var e = d.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'class') e.className = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+
+  var BGS = ['mat', 'night', 'checks'], PNG = [1, 2, 4];
+  var thumbs = [];
+  var state = { prop: G.props[0].id, opts: {}, bg: 'mat', png: 2 };
+  var current = null, queued = 0, downloads = null, extents = {};
+  var inViewer = !!(window.claude && typeof window.claude.use === 'function');
+
+  function optsFor(id) { return state.opts[id] || (state.opts[id] = G.defaults(id)); }
+  function say(text) { $('status').textContent = text || ''; }
+
+  // ---------------------------------------------------------------- picker
+  function buildPicker() {
+    var box = $('picker');
+    thumbs.forEach(function (u) { URL.revokeObjectURL(u); });
+    thumbs = [];
+    box.textContent = '';
+    // groups, in the order the prop files introduce them
+    var groups = G.props.reduce(function (list, p) { if (list.indexOf(p.group) < 0) list.push(p.group); return list; }, []);
+    groups.forEach(function (grp) {
+      box.appendChild(h('div', { 'class': 'group-label', text: grp }));
+      var grid = h('div', { 'class': 'props', role: 'group', 'aria-label': grp });
+      G.props.filter(function (p) { return p.group === grp; }).forEach(function (p) {
+        var img = h('img', { alt: '', width: '96', height: '96', decoding: 'async' });
+        try { img.src = URL.createObjectURL(new Blob([G.build(p.id, {}).svg], { type: 'image/svg+xml' })); thumbs.push(img.src); } catch (e) { /* card still shows its name */ }
+        var b = h('button', { type: 'button', 'class': 'prop', id: 'prop-' + p.id, 'aria-pressed': 'false' }, [img, h('span', { text: p.name })]);
+        b.addEventListener('click', function () { select(p.id, true); });
+        grid.appendChild(b);
+      });
+      box.appendChild(grid);
+    });
+  }
+
+  // ---------------------------------------------------------------- controls for the chosen prop
+  function fmt(c, v) { return c.type === 'range' ? v + (c.unit || '') : String(v); }
+  function buildControls() {
+    var def = G.get(state.prop), o = optsFor(state.prop), box = $('controls');
+    box.textContent = '';
+    def.controls.forEach(function (c) {
+      var id = 'ctl-' + c.key, out, field;
+      if (c.type === 'colour') {
+        out = h('output', { 'class': 'val', id: id + '-val', text: o[c.key] });
+        var row = h('div', { 'class': 'swatches', role: 'group', 'aria-labelledby': id + '-label' });
+        var picker = h('input', { type: 'color', id: id, value: o[c.key], 'aria-label': 'Custom ' + c.label.toLowerCase() });
+        var mark = function () {
+          Array.prototype.forEach.call(row.querySelectorAll('button.swatch'), function (b) {
+            b.setAttribute('aria-pressed', String(b.getAttribute('data-c') === o[c.key]));
+          });
+          out.textContent = o[c.key];
+          picker.value = o[c.key];
+        };
+        c.swatches.forEach(function (sw, i) {
+          var b = h('button', { type: 'button', 'class': 'swatch', id: id + '-s' + i, 'data-c': sw, 'aria-label': c.label + ' ' + sw, style: '--c:' + sw });
+          b.addEventListener('click', function () { o[c.key] = sw; mark(); render(); });
+          row.appendChild(b);
+        });
+        picker.addEventListener('input', function () { if (G.isHex(picker.value)) { o[c.key] = picker.value.toLowerCase(); mark(); render(); } });
+        row.appendChild(h('label', { 'class': 'swatch custom', title: 'Custom colour' }, [picker]));
+        field = h('div', { 'class': 'field' }, [h('span', { 'class': 'field-label', id: id + '-label', text: c.label }), out, row]);
+        mark();
+      } else if (c.type === 'range') {
+        out = h('output', { 'class': 'val', id: id + '-val', 'for': id, text: fmt(c, o[c.key]) });
+        var r = h('input', { type: 'range', id: id, min: c.min, max: c.max, step: c.step || 1, value: o[c.key] });
+        r.addEventListener('input', function () { o[c.key] = Number(r.value); out.textContent = fmt(c, o[c.key]); render(); });
+        field = h('div', { 'class': 'field' }, [h('label', { 'class': 'field-label', 'for': id, text: c.label }), out, r]);
+      } else if (c.type === 'choice') {
+        var group = h('div', { 'class': 'choices', role: 'group', 'aria-labelledby': id + '-label' });
+        var markChoice = function () {
+          Array.prototype.forEach.call(group.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === o[c.key])); });
+        };
+        c.choices.forEach(function (ch) {
+          var b = h('button', { type: 'button', id: id + '-' + ch.value, 'data-v': ch.value, text: ch.label });
+          b.addEventListener('click', function () { o[c.key] = ch.value; markChoice(); render(); });
+          group.appendChild(b);
+        });
+        field = h('div', { 'class': 'field' + (c.key === 'look' ? ' face' : '') }, [h('span', { 'class': 'field-label', id: id + '-label', text: c.label }), group]);
+        markChoice();
+      } else {
+        var cb = h('input', { type: 'checkbox', id: id });
+        cb.checked = !!o[c.key];
+        cb.addEventListener('change', function () { o[c.key] = cb.checked; render(); });
+        field = h('label', { 'class': 'toggle', 'for': id }, [cb, h('span', { 'class': 'field-label', text: c.label })]);
+      }
+      box.appendChild(field);
+    });
+  }
+
+  // ---------------------------------------------------------------- stage
+  function draw(hop) {
+    queued = 0;
+    current = G.build(state.prop, optsFor(state.prop));
+    var vb = current.viewBox, art = $('art'), ab = $('artboard');
+    // engine output, every option sanitised before it is drawn; ids are prefixed so they cannot clash with the page's own or with the #prop hash
+    art.innerHTML = current.inner.replace(/ id="/g, ' id="g-').replace(/url\(#/g, 'url(#g-');
+    ab.setAttribute('x', vb[0]); ab.setAttribute('y', vb[1]); ab.setAttribute('width', vb[2]); ab.setAttribute('height', vb[3]);
+    $('stage-svg').setAttribute('aria-label', current.title);
+    $('art-title').textContent = current.title;
+    var kb = Math.round(new Blob([current.svg]).size / 102.4) / 10;
+    $('ro-size').textContent = Math.round(vb[2]) + ' × ' + Math.round(vb[3]) + ' units';
+    $('ro-layers').textContent = ' · ' + current.layers + ' layers';
+    $('ro-bytes').textContent = ' · ' + kb + ' kB';
+    var sel = $('png-size');
+    PNG.forEach(function (k, i) { sel.options[i].textContent = Math.round(vb[2] * k) + ' × ' + Math.round(vb[3] * k) + ' px'; });
+    if ($('source').open) $('source-text').value = current.svg;
+    if (hop) {
+      art.classList.remove('hop');
+      art.getBoundingClientRect();
+      art.classList.add('hop');
+    }
+  }
+  function render() { if (!queued) queued = requestAnimationFrame(function () { draw(false); }); }
+
+  function select(id, hop) {
+    if (!G.get(id)) return;
+    state.prop = id;
+    G.props.forEach(function (p) { $('prop-' + p.id).setAttribute('aria-pressed', String(p.id === id)); });
+    var ex = extents[id] || (extents[id] = G.extent(id));
+    $('stage-svg').setAttribute('viewBox', ex.map(function (v) { return Math.round(v * 100) / 100; }).join(' '));
+    buildControls();
+    if (queued) { cancelAnimationFrame(queued); queued = 0; }
+    draw(hop);
+    say('');
+    try { if (location.hash !== '#' + id) location.replace('#' + id); } catch (e) { /* the hash is a convenience */ }
+  }
+
+  function setBackdrop(bg) {
+    state.bg = BGS.indexOf(bg) >= 0 ? bg : 'mat';
+    $('stage').setAttribute('data-bg', state.bg);
+    BGS.forEach(function (b) { $('bg-' + b).setAttribute('aria-pressed', String(b === state.bg)); });
+  }
+
+  function shuffle() {
+    var others = G.props.filter(function (p) { return p.id !== state.prop; });
+    var p = others[Math.floor(Math.random() * others.length)], o = {};
+    p.controls.forEach(function (c) {
+      if (c.type === 'colour') o[c.key] = c.swatches[Math.floor(Math.random() * c.swatches.length)];
+      else if (c.type === 'range') o[c.key] = Math.round(c.min + Math.random() * (c.max - c.min));
+      else if (c.type === 'choice') o[c.key] = Math.random() < 0.6 ? c.def : c.choices[Math.floor(Math.random() * c.choices.length)].value;
+      else o[c.key] = Math.random() < 0.7;
+    });
+    state.opts[p.id] = G.sanitise(p.id, o);
+    select(p.id, true);
+  }
+
+  // ---------------------------------------------------------------- export
+  function fileName(ext) { return 'gopher-' + current.id + '.' + ext; }
+  function reason(err) {
+    var code = err && err.code;
+    if (code === 'declined') return 'Nothing saved: the download was cancelled.';
+    if (code === 'rate_limited') return 'A save prompt is already open. Answer it, then try again.';
+    if (code === 'host_unavailable') return 'This app cannot save files. Open the page in a browser, or copy the SVG.';
+    if (code === 'too_large') return 'That file is too large to save here. Pick a smaller PNG size.';
+    return 'Saving did not work here. Copy the SVG instead.';
+  }
+  function viewerDownloads() {
+    if (downloads) return Promise.resolve(downloads);
+    if (!(window.claude && typeof window.claude.use === 'function')) return Promise.resolve(null);
+    return window.claude.use('downloads').then(function (ns) { downloads = ns; return ns; }, function () { return null; });
+  }
+  function save(name, data) {
+    return viewerDownloads().then(function (ns) {
+      if (ns) {
+        return ns.save({ filename: name, data: data }).then(function () { say('Saved ' + name + '.'); }, function (err) { say(reason(err)); });
+      }
+      if (window.claude) { say('Saving files is not available in this view. Copy the SVG instead.'); return; }
+      // opened as a plain file outside the viewer: an ordinary download works
+      var blob = data instanceof Blob ? data : new Blob([data], { type: 'image/svg+xml' });
+      var a = h('a', { href: URL.createObjectURL(blob), download: name });
+      d.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      say('Saved ' + name + '.');
+    });
+  }
+  function pngBlob(svg, vb, k) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = d.createElement('canvas');
+          c.width = Math.round(vb[2] * k); c.height = Math.round(vb[3] * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('empty')); }, 'image/png');
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { reject(new Error('draw')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  function showSaving(on) {
+    $('dl-svg').hidden = !on; $('dl-png').hidden = !on; $('png-field').hidden = !on;
+    $('copy-svg').classList.toggle('primary', !on);
+  }
+
+  // ---------------------------------------------------------------- your own prop files
+  // Each file is a script that calls GopherGen.addProp, like src/props-*.js. Files are kept in this browser only.
+  var OWN_KEY = 'gopher-prop-shop:own-props', own = [];
+  function ownSay(text) { $('own-status').textContent = text || ''; }
+  function runPropFile(name, text) {
+    var before = G.props.map(function (p) { return p.id; });
+    try {
+      (new Function(text + '\n//# sourceURL=' + name.replace(/[^\w.-]/g, '_')))();
+    } catch (e) {
+      return { error: (e && e.name === 'EvalError') ? 'this page is not allowed to run scripts from files here' : String((e && e.message) || e) };
+    }
+    return { ids: G.props.map(function (p) { return p.id; }).filter(function (id) { return before.indexOf(id) < 0; }) };
+  }
+  function keepOwn() {
+    try { localStorage.setItem(OWN_KEY, JSON.stringify(own.map(function (f) { return { name: f.name, text: f.text }; }))); }
+    catch (e) { ownSay('This browser would not keep the file, so it will be gone after a reload.'); }
+  }
+  function forget(file) {
+    file.ids.forEach(function (id) { G.removeProp(id); delete extents[id]; });
+    own.splice(own.indexOf(file), 1);
+  }
+  function listOwn() {
+    var ul = $('own-list');
+    ul.textContent = '';
+    own.forEach(function (f) {
+      var rm = h('button', { type: 'button', 'class': 'btn small', text: 'Remove' });
+      rm.setAttribute('aria-label', 'Remove ' + f.name);
+      rm.addEventListener('click', function () {
+        forget(f); keepOwn(); listOwn(); buildPicker();
+        select(G.get(state.prop) ? state.prop : G.props[0].id, false);
+        ownSay('Removed ' + f.name + '.');
+      });
+      ul.appendChild(h('li', null, [h('span', null, [d.createTextNode(f.name + ' '),
+        h('small', { text: f.ids.length + (f.ids.length === 1 ? ' prop' : ' props') })]), rm]));
+    });
+  }
+  function loadSavedOwn() {
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem(OWN_KEY) || '[]'); } catch (e) { saved = []; }
+    var failed = [];
+    (Array.isArray(saved) ? saved : []).forEach(function (f) {
+      if (!f || typeof f.name !== 'string' || typeof f.text !== 'string') return;
+      var r = runPropFile(f.name, f.text);
+      if (r.error) failed.push(f.name);
+      else own.push({ name: f.name, text: f.text, ids: r.ids });
+    });
+    listOwn();
+    if (failed.length) ownSay('Could not load ' + failed.join(', ') + ' again. Load the file once more, or remove it.');
+  }
+  function addOwn(fileObj) {
+    if (!fileObj) return;
+    if (fileObj.size > 2 * 1024 * 1024) { ownSay(fileObj.name + ' is too large for a prop file.'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || '');
+      own.filter(function (f) { return f.name === fileObj.name; }).forEach(forget);    // loading a file again replaces it
+      var r = runPropFile(fileObj.name, text);
+      if (r.error) { ownSay('Could not load ' + fileObj.name + ': ' + r.error + '.'); buildPicker(); return; }
+      if (!r.ids.length) { ownSay(fileObj.name + ' did not add any props.'); return; }
+      own.push({ name: fileObj.name, text: text, ids: r.ids });
+      keepOwn(); listOwn(); buildPicker();
+      select(r.ids[0], true);
+      ownSay('Added ' + r.ids.length + (r.ids.length === 1 ? ' prop' : ' props') + ' from ' + fileObj.name + '.');
+    };
+    reader.onerror = function () { ownSay('Could not read ' + fileObj.name + '.'); };
+    reader.readAsText(fileObj);
+  }
+
+  // ---------------------------------------------------------------- start
+  function start(saved) {
+    loadSavedOwn();
+    saved = saved || {};
+    if (saved.opts) Object.keys(saved.opts).forEach(function (id) { if (G.get(id)) state.opts[id] = G.sanitise(id, saved.opts[id]); });
+    if (G.get(saved.prop)) state.prop = saved.prop;
+    if (PNG.indexOf(saved.png) >= 0) state.png = saved.png;
+    var fromHash = (location.hash || '').slice(1);
+    if (G.get(fromHash)) state.prop = fromHash;
+
+    showSaving(false);
+    buildPicker();
+    var sel = $('png-size');
+    PNG.forEach(function (k) { sel.appendChild(h('option', { value: k })); });
+    sel.value = String(state.png);
+    sel.addEventListener('change', function () { state.png = Number(sel.value); });
+    setBackdrop(saved.bg);
+    select(state.prop, false);
+
+    BGS.forEach(function (b) { $('bg-' + b).addEventListener('click', function () { setBackdrop(b); }); });
+    $('own-file').addEventListener('change', function (e) { addOwn(e.target.files && e.target.files[0]); e.target.value = ''; });
+    $('shuffle').addEventListener('click', shuffle);
+    $('reset').addEventListener('click', function () { state.opts[state.prop] = G.defaults(state.prop); buildControls(); render(); });
+    $('dl-svg').addEventListener('click', function () { save(fileName('svg'), current.svg); });
+    $('dl-png').addEventListener('click', function () {
+      var name = fileName('png');
+      say('Drawing the PNG…');
+      pngBlob(current.svg, current.viewBox, state.png).then(function (b) { return save(name, b); }, function () {
+        say('This browser could not turn the SVG into a PNG. Download the SVG instead.');
+      });
+    });
+    $('copy-svg').addEventListener('click', function () {
+      var text = current.svg, done = function () { say('Copied the SVG for ' + current.title.toLowerCase() + '.'); };
+      var fallback = function () {
+        var src = $('source'), ta = $('source-text');
+        src.open = true; ta.value = text; ta.focus(); ta.select();
+        say('Copying is blocked here. The SVG source is selected below: press Ctrl+C or Cmd+C.');
+      };
+      try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+    });
+    $('source').addEventListener('toggle', function () { if ($('source').open && current) $('source-text').value = current.svg; });
+    window.addEventListener('hashchange', function () {
+      var id = (location.hash || '').slice(1);
+      if (G.get(id) && id !== state.prop) select(id, true);
+    });
+
+    if (inViewer) {
+      window.claude.use('downloads').then(function (ns) {
+        downloads = ns;
+        showSaving(!!ns);
+        $('save-hint').hidden = !!ns;
+      }, function () { $('save-hint').hidden = false; });
+    } else {
+      showSaving(true);
+    }
+  }
+
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return { prop: state.prop, opts: state.opts, bg: state.bg, png: state.png }; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>

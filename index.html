@@ -1,0 +1,2086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gopher Prop Shop</title>
+<meta name="claude:search" content="Gopher Prop Shop is a small generator that hands the Go gopher a prop: acoustic, electric and bass guitars, a ukulele, a snare drum, a keyboard, a patchable synth, a microphone, a laptop, a coffee mug, a book or a brush and palette with a beret. You pick a prop, adjust its colour, size, tilt and where the gopher looks against a live preview, then download or copy a layered SVG or save a PNG. You can also load a script file that adds props of your own. It looks like a sticker maker with flat colours and thick slate outlines. Also findable as a gopher generator, mascot maker or avatar builder.">
+<link href="https://fonts.googleapis.com/css2?family=DynaPuff:wght@500;600;700&family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* layout: a lit stage on the left that stays put, a column of paper cards on the right; everything drawn the way the gopher is drawn - flat fill, one slate outline, a hard little shadow */
+  --paper:#edf3f7; --card:#ffffff; --ink:#243040; --muted:#5b6a7c; --line:#394655; --edge:#394655;
+  --sky:#96d6ff; --sand:#e1d6b9; --wood:#f1b560; --focus:#1f6feb;
+  --display:"DynaPuff","Baloo 2",ui-rounded,"Arial Rounded MT Bold",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#121a24;--card:#1c2733;--ink:#e8eef5;--muted:#9eb0c3;--line:#8197af;--edge:#06090d;--sand:#3b4859;--focus:#ffd27a;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#121a24;--card:#1c2733;--ink:#e8eef5;--muted:#9eb0c3;--line:#8197af;--edge:#06090d;--sand:#3b4859;--focus:#ffd27a;color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;-webkit-text-size-adjust:100%}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 clamp(16px,3vw,28px) 36px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+claude-header.top{display:flex;align-items:center;gap:12px;padding:16px 0 14px;--claude-color:var(--ink);--claude-background:transparent;--claude-radius:10px;--claude-font-family:var(--body)}
+.brand{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.brand h1{font-size:clamp(25px,3.4vw,36px);line-height:1;letter-spacing:.2px}
+.brand p{margin:0;color:var(--muted);font-size:14.5px}
+</style>
+<claude-header class="top">
+  <div class="brand">
+    <h1>Gopher Prop Shop</h1>
+    <p>Hand the gopher a prop, tune it, take the SVG.</p>
+  </div>
+</claude-header>
+
+<style>
+main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,430px);gap:24px;align-items:start}
+.stage-col{position:sticky;top:14px;min-width:0}
+.stage{position:relative;aspect-ratio:1/1;border:2.5px solid var(--line);border-radius:24px;box-shadow:5px 5px 0 var(--edge);overflow:hidden;color:#394655;
+  background:#f6fafc radial-gradient(#c5d3df 1.1px,transparent 1.4px) 0 0/18px 18px}
+.stage[data-bg="night"]{color:#b9c9d9;background:#1b2632 radial-gradient(#33475c 1.1px,transparent 1.4px) 0 0/18px 18px}
+.stage[data-bg="checks"]{background:conic-gradient(#e6ecf1 25%,#fff 0 50%,#e6ecf1 0 75%,#fff 0) 0 0/22px 22px}
+.stage svg{position:absolute;left:14px;top:50px;width:calc(100% - 28px);height:calc(100% - 100px);display:block}
+.artboard{fill:none;stroke:currentColor;stroke-width:1.5;stroke-dasharray:5 5;vector-effect:non-scaling-stroke;opacity:.5}
+#art{transform-box:fill-box;transform-origin:50% 100%}
+#art.hop{animation:hop .46s cubic-bezier(.3,1.5,.5,1)}
+@keyframes hop{0%{transform:none}32%{transform:translateY(-2.4%) rotate(-1.4deg)}68%{transform:translateY(.6%) rotate(.7deg)}100%{transform:none}}
+.chip{position:absolute;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:10px;padding:3px 9px;font-size:12.5px;font-weight:700;box-shadow:2px 2px 0 var(--edge);max-width:calc(100% - 24px)}
+#art-title{left:12px;top:12px;max-width:calc(100% - 200px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#readout{left:12px;bottom:12px;font-family:var(--mono);font-weight:400;font-size:11.5px;font-variant-numeric:tabular-nums}
+.seg{position:absolute;right:12px;top:12px;display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:2px 2px 0 var(--edge);background:var(--card)}
+.seg button{appearance:none;border:0;background:transparent;padding:3px 9px;font-size:12.5px;font-weight:700;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--sky);color:#1f2a38}
+#shuffle{position:absolute;right:12px;bottom:12px}
+@media (max-width:860px){
+  main{grid-template-columns:minmax(0,1fr);gap:18px}
+  .stage-col{top:8px;z-index:5}
+  .stage{aspect-ratio:10/9;border-radius:18px}
+  .stage svg{top:46px;height:calc(100% - 92px)}
+  #art-title{display:none}
+}
+@media (max-width:520px){#readout .extra{display:none}}
+</style>
+<main>
+  <section class="stage-col" aria-label="Preview">
+    <div class="stage" id="stage" data-bg="mat">
+      <svg id="stage-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Gopher preview" viewBox="0 0 422 498" preserveAspectRatio="xMidYMid meet"><rect id="artboard" class="artboard" x="0" y="0" width="422" height="498" rx="6"/><g id="art"></g></svg>
+      <div class="chip" id="art-title"></div>
+      <div class="seg" role="group" aria-label="Backdrop">
+        <button type="button" id="bg-mat" data-bg="mat" aria-pressed="true">Light</button>
+        <button type="button" id="bg-night" data-bg="night" aria-pressed="false">Dark</button>
+        <button type="button" id="bg-checks" data-bg="checks" aria-pressed="false">Checks</button>
+      </div>
+      <div class="chip" id="readout"><span id="ro-size"></span><span class="extra" id="ro-layers"></span><span id="ro-bytes"></span></div>
+      <button type="button" class="btn small" id="shuffle">Shuffle</button>
+    </div>
+  </section>
+
+  <div class="panel">
+<style>
+.panel{display:grid;gap:18px;min-width:0}
+.card{background:var(--card);border:2.5px solid var(--line);border-radius:18px;box-shadow:4px 4px 0 var(--edge);padding:14px 16px 16px;min-width:0}
+.card h2{font-size:19px;line-height:1.15}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.btn{appearance:none;cursor:pointer;font-weight:800;font-size:14px;line-height:1.2;color:var(--ink);background:var(--card);border:2.5px solid var(--line);border-radius:12px;padding:9px 14px;box-shadow:3px 3px 0 var(--edge);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--edge)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--edge)}
+.btn.primary{background:var(--wood);color:#1f2a38}
+.btn.small{font-size:12.5px;padding:4px 10px;border-width:2px;border-radius:10px;box-shadow:2px 2px 0 var(--edge)}
+.btn[hidden]{display:none}
+.group-label{margin:12px 0 6px;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.props{display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:9px}
+.prop{appearance:none;cursor:pointer;display:grid;gap:3px;justify-items:center;align-content:start;min-width:0;padding:4px 4px 6px;background:var(--card);color:var(--ink);border:2px solid var(--line);border-radius:12px;box-shadow:2px 2px 0 var(--edge);transition:transform .08s,box-shadow .08s,background .12s}
+.prop img{display:block;width:100%;aspect-ratio:1/1;object-fit:contain;background:#f6fafc;border-radius:8px}
+.prop span{font-size:12px;font-weight:700;line-height:1.15;text-align:center;text-wrap:balance;overflow-wrap:anywhere;max-width:100%}
+.prop:hover{transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--edge)}
+.prop:active{transform:translate(2px,2px);box-shadow:0 0 0 var(--edge)}
+.prop[aria-pressed="true"]{background:var(--sky);color:#1f2a38}
+.own{margin-top:16px;padding-top:14px;border-top:2px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+.own label.btn{display:inline-block}
+.own-hint{margin:8px 0 0;font-size:13px;color:var(--muted);max-width:60ch}
+#own-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+#own-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700}
+#own-list li span{min-width:0;overflow-wrap:anywhere}
+#own-list li small{font-weight:400;color:var(--muted)}
+#own-status{margin:6px 0 0;font-size:13px;color:var(--muted);min-height:1.2em}
+#own-status:empty{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.own:focus-within label.btn{outline:3px solid var(--focus);outline-offset:2px}
+</style>
+    <section class="card" aria-labelledby="h-pick">
+      <h2 id="h-pick">Pick a prop</h2>
+      <div id="picker"></div>
+      <div class="own">
+        <input type="file" id="own-file" class="sr-only" accept=".js,text/javascript">
+        <label class="btn small" for="own-file">Load your own props…</label>
+        <p class="own-hint">A prop file is a script that adds props, such as your own instruments; the README on GitHub says how to write one. It runs in this page, so only load files you wrote or trust. This browser remembers the files you load.</p>
+        <ul id="own-list"></ul>
+        <p id="own-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+<style>
+.field{display:grid;grid-template-columns:1fr auto;gap:5px 10px;align-items:center;margin-top:13px}
+.field-label{font-weight:700;font-size:13.5px}
+.val{font-family:var(--mono);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.swatches{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:9px;padding:2px 0}
+.swatch{appearance:none;position:relative;width:30px;height:30px;padding:0;border-radius:50%;border:2px solid var(--line);background:var(--c);cursor:pointer;box-shadow:2px 2px 0 var(--edge);overflow:hidden}
+.swatch[aria-pressed="true"]{box-shadow:0 0 0 3px var(--card),0 0 0 5.5px var(--line)}
+.swatch.custom{background:conic-gradient(#e2574c,#f2c53d,#3fa68c,#3b82c4,#7a5aa6,#e2574c)}
+.swatch.custom input{position:absolute;inset:-8px;width:calc(100% + 16px);height:calc(100% + 16px);opacity:0;cursor:pointer;border:0;padding:0}
+.swatch.custom:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+input[type=range]{grid-column:1/-1;-webkit-appearance:none;appearance:none;width:100%;height:26px;margin:0;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:7px;background:var(--sand);border:2px solid var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:7px;background:var(--sand);border:2px solid var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--sky);border:2px solid var(--line);box-shadow:2px 2px 0 var(--edge)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--sky);border:2px solid var(--line);box-shadow:2px 2px 0 var(--edge)}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:14px;cursor:pointer;width:fit-content}
+.toggle input{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:44px;height:26px;margin:0;border-radius:14px;border:2px solid var(--line);background:var(--card);cursor:pointer;box-shadow:2px 2px 0 var(--edge);transition:background .12s}
+.toggle input::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--sand);border:2px solid var(--line);transition:transform .12s}
+.toggle input:checked{background:var(--sky)}
+.toggle input:checked::after{transform:translateX(18px)}
+.choices{grid-column:1/-1;display:flex;flex-wrap:wrap;border:2px solid var(--line);border-radius:11px;overflow:hidden;box-shadow:2px 2px 0 var(--edge);background:var(--card);width:fit-content;max-width:100%}
+.choices button{appearance:none;border:0;background:transparent;color:var(--ink);font-size:13px;font-weight:700;padding:5px 12px;cursor:pointer}
+.choices button+button{border-left:2px solid var(--line)}
+.choices button[aria-pressed="true"]{background:var(--sky);color:#1f2a38}
+.field.face{margin-top:16px;padding-top:12px;border-top:2px dashed color-mix(in srgb,var(--line) 35%,transparent)}
+</style>
+    <section class="card" aria-labelledby="h-tune">
+      <div class="card-head">
+        <h2 id="h-tune">Tune it</h2>
+        <button type="button" class="btn small" id="reset">Reset</button>
+      </div>
+      <div id="controls"></div>
+    </section>
+
+<style>
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.png-size{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13.5px;font-weight:700}
+.png-size select{font-weight:400;font-family:var(--mono);font-size:12.5px;padding:4px 6px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.png-size[hidden]{display:none}
+#status,#save-hint{margin:10px 0 0;font-size:13.5px;color:var(--muted);min-height:1.45em}
+#save-hint[hidden]{display:none}
+details{margin-top:8px}
+summary{cursor:pointer;font-weight:700;font-size:13.5px;width:fit-content}
+textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);font-family:var(--mono);font-size:11.5px;line-height:1.4;resize:vertical}
+</style>
+    <section class="card" aria-labelledby="h-take">
+      <h2 id="h-take">Take it home</h2>
+      <div class="actions">
+        <button type="button" class="btn primary" id="dl-svg" hidden>Download SVG</button>
+        <button type="button" class="btn" id="dl-png" hidden>Download PNG</button>
+        <button type="button" class="btn" id="copy-svg">Copy SVG</button>
+      </div>
+      <div class="png-size" id="png-field" hidden>
+        <label for="png-size">PNG size</label>
+        <select id="png-size"></select>
+      </div>
+      <p id="save-hint" hidden>Saving files is not available in this view. Copy the SVG and paste it into a file named gopher.svg.</p>
+      <p id="status" role="status" aria-live="polite"></p>
+      <details id="source">
+        <summary>SVG source</summary>
+        <textarea id="source-text" rows="9" readonly spellcheck="false" aria-label="SVG source"></textarea>
+      </details>
+    </section>
+
+<style>
+.credits{margin:2px 4px 0;font-size:13px;color:var(--muted);max-width:62ch}
+.credits a{color:inherit;font-weight:700}
+</style>
+    <p class="credits">The gopher is drawn by Egon Elbre and shared as public domain artwork (CC0) in <a href="https://github.com/egonelbre/gophers">egonelbre/gophers</a>; the props and hand poses are drawn in code here. The Go gopher was designed by <a href="https://go.dev/blog/gopher">Renee French</a>. Each SVG keeps its layers, so it opens cleanly in Inkscape. Source and licence: <a href="https://github.com/dukepeet/gopher-prop-shop">dukepeet/gopher-prop-shop</a>.</p>
+  </div>
+</main>
+</div>
+
+<script>
+// Generated by extract_base.py from vector/party/music.svg (the gopher) and vector/computer/music.svg (the
+// headphones) in github.com/egonelbre/gophers (CC0). The Go gopher was designed by Renee French.
+var GOPHER_BASE = {"layerT":[136.35428,236.92931],"layers":{"body":"<g id=\"gopher-foot-far\" transform=\"matrix(-0.20408679,0.36109427,0.8060854,0.48598006,237.67956,196.69276)\"><path fill=\"#394655\" d=\"m 767.29926,387.32674 c 11.1235,7.96555 31.77795,11.29978 44.73159,15.54502 12.95363,4.24526 18.14889,9.35948 22.12936,13.37285 3.98046,4.01338 5.94428,7.14463 4.71807,9.52723 -1.2262,2.38259 -5.54351,3.99405 -14.00119,4.81166 -8.45765,0.81761 -15.90978,0.12055 -23.02358,-1.72572 -7.11381,-1.84628 -13.80694,-4.86649 -21.70559,-8.603 -7.89866,-3.73649 -17.3272,-8.0507 -25.81115,-14.18439 -8.48395,-6.13369 -17.62324,-13.90003 -23.14238,-24.13356 -5.51915,-10.23352 -5.78201,-21.34406 -5.37146,-30.88264 0.41055,-9.53859 1.51092,-17.55377 2.71572,-23.74931 1.20482,-6.19553 2.71509,-10.67437 4.77102,-13.66952 2.05591,-2.99513 4.65165,-4.52673 7.71923,-4.52673 3.06759,0 5.70357,1.83092 7.62535,5.49926 1.9218,3.66832 3.04778,9.24444 3.28639,16.76004 0.23861,7.51561 -0.67126,17.08072 0.34029,27.19831 1.01155,10.1176 3.89485,20.79494 15.01833,28.7605 z\"/><path fill=\"#e1d6b9\" d=\"m 760.81735,387.61463 c 8.35351,7.22933 23.40419,11.34465 36.92829,14.85447 13.52408,3.50986 21.76315,7.50998 26.41399,11.29491 4.65086,3.78492 7.04347,6.96136 6.89289,9.28045 -0.15059,2.31908 -3.07202,3.85186 -9.99413,4.53735 -6.92209,0.68549 -13.12478,-0.17957 -19.18856,-2.15841 -6.06375,-1.97886 -12.01277,-5.06603 -19.62326,-8.64782 -7.61047,-3.5818 -16.94465,-7.61787 -24.98938,-13.21535 -8.04472,-5.59749 -15.82286,-12.65396 -20.9022,-21.24583 -5.07935,-8.59186 -6.01346,-17.801 -5.99188,-25.91871 0.0216,-8.1177 0.93462,-15.14861 1.86635,-20.66954 0.93173,-5.52092 2.01706,-9.59713 3.38259,-12.30465 1.36554,-2.70753 3.03466,-4.06947 5.01979,-4.01398 1.98511,0.0555 3.57672,1.84704 4.61437,5.2751 1.03765,3.42807 1.44745,8.54444 1.4737,15.15288 0.0262,6.60845 -0.43638,14.76057 0.91317,23.27473 1.34954,8.51418 4.83074,17.27506 13.18427,24.5044 z\"/></g><g id=\"gopher-tail\" transform=\"matrix(-0.13664232,-0.29657059,-0.88136995,0.09664282,679.1478,760.9702)\"><path fill=\"#394655\" d=\"m 767.29926,387.32674 c 11.1235,7.96555 31.77795,11.29978 44.73159,15.54502 12.95363,4.24526 18.14889,9.35948 22.12936,13.37285 3.98046,4.01338 5.94428,7.14463 4.71807,9.52723 -1.2262,2.38259 -5.54351,3.99405 -14.00119,4.81166 -8.45765,0.81761 -15.90978,0.12055 -23.02358,-1.72572 -7.11381,-1.84628 -13.80694,-4.86649 -21.70559,-8.603 -7.89866,-3.73649 -17.3272,-8.0507 -25.81115,-14.18439 -8.48395,-6.13369 -17.62324,-13.90003 -23.14238,-24.13356 -5.51915,-10.23352 -5.78201,-21.34406 -5.37146,-30.88264 0.41055,-9.53859 1.51092,-17.55377 2.71572,-23.74931 1.20482,-6.19553 2.71509,-10.67437 4.77102,-13.66952 2.05591,-2.99513 4.65165,-4.52673 7.71923,-4.52673 3.06759,0 5.70357,1.83092 7.62535,5.49926 1.9218,3.66832 3.04778,9.24444 3.28639,16.76004 0.23861,7.51561 -0.67126,17.08072 0.34029,27.19831 1.01155,10.1176 3.89485,20.79494 15.01833,28.7605 z\"/><path fill=\"#e1d6b9\" d=\"m 760.81735,387.61463 c 8.35351,7.22933 23.40419,11.34465 36.92829,14.85447 13.52408,3.50986 21.76315,7.50998 26.41399,11.29491 4.65086,3.78492 7.04347,6.96136 6.89289,9.28045 -0.15059,2.31908 -3.07202,3.85186 -9.99413,4.53735 -6.92209,0.68549 -13.12478,-0.17957 -19.18856,-2.15841 -6.06375,-1.97886 -12.01277,-5.06603 -19.62326,-8.64782 -7.61047,-3.5818 -16.94465,-7.61787 -24.98938,-13.21535 -8.04472,-5.59749 -15.82286,-12.65396 -20.9022,-21.24583 -5.07935,-8.59186 -6.01346,-17.801 -5.99188,-25.91871 0.0216,-8.1177 0.93462,-15.14861 1.86635,-20.66954 0.93173,-5.52092 2.01706,-9.59713 3.38259,-12.30465 1.36554,-2.70753 3.03466,-4.06947 5.01979,-4.01398 1.98511,0.0555 3.57672,1.84704 4.61437,5.2751 1.03765,3.42807 1.44745,8.54444 1.4737,15.15288 0.0262,6.60845 -0.43638,14.76057 0.91317,23.27473 1.34954,8.51418 4.83074,17.27506 13.18427,24.5044 z\"/></g><g id=\"gopher-ear-far\" transform=\"matrix(-0.32879267,0.17361606,0.20143296,0.28338802,94.72071,290.0445)\"><path fill=\"#96d6ff\" d=\"m -626.54672,402.3529 c 2.22767,10.86299 0.34493,21.82632 -3.86747,31.42527 -4.21252,9.59894 -10.55173,17.86115 -17.72096,24.29983 -7.1694,6.43883 -15.25476,11.10591 -24.5716,13.61353 -9.31698,2.50761 -20.94966,4.46936 -31.63903,1.98398 -10.68939,-2.48537 -18.0688,-9.22838 -24.09401,-15.89285 -6.02508,-6.66442 -12.35923,-14.47524 -22.96531,-22.06805 -10.60584,-7.59266 -20.8648,-15.59839 -25.16123,-23.3775 -4.29632,-7.77931 -7.008,-15.66934 -7.81517,-23.39095 -0.80717,-7.7215 0.35908,-14.55922 3.12288,-20.54462 2.76393,-5.98548 7.12557,-11.1208 12.7854,-15.40902 5.65998,-4.28811 12.61751,-7.73606 20.64204,-10.24271 8.02465,-2.50651 17.11262,-4.07552 27.13941,-4.41504 10.0268,-0.3395 20.06604,0.59388 29.76158,2.87504 9.69543,2.2813 19.05511,5.92037 27.47739,11.02309 8.42215,5.10286 15.89307,11.69212 21.60465,19.6287 5.71147,7.93674 13.0738,19.62846 15.30143,30.4913 z\"/><path fill=\"#394655\" transform=\"matrix(13.851095,0,0,13.851095,10133.213,-6001.611)\" d=\"m -784.21409,457.33922 c -0.56136,0.0656 -1.08141,0.1809 -1.55606,0.33615 -0.63289,0.20699 -1.18396,0.48516 -1.6349,0.82686 -0.45093,0.3417 -0.80184,0.74659 -1.02778,1.21891 -0.22595,0.47234 -0.32669,1.01119 -0.27449,1.62035 0.0522,0.60917 0.25282,1.23371 0.57968,1.84938 0.32687,0.61567 0.98957,1.25218 1.83531,1.84156 0.84574,0.58937 1.35671,1.20529 1.82543,1.72857 0.46713,0.52147 1.13451,0.85371 2.02424,0.92674 0.10253,0.008 0.12328,-0.30471 0.0344,-0.32876 -0.78083,-0.20262 -1.25826,-0.72023 -1.71877,-1.11076 -0.4254,-0.46645 -0.87231,-1.01406 -1.62104,-1.54604 -0.74871,-0.53197 -1.47289,-1.09304 -1.77689,-1.63886 -0.30398,-0.54584 -0.49685,-1.10009 -0.55469,-1.64239 -0.0579,-0.54231 0.0245,-1.0222 0.21918,-1.44322 0.19469,-0.42103 0.50198,-0.78371 0.90168,-1.08623 0.39973,-0.30252 0.89062,-0.54587 1.4577,-0.7237 0.28355,-0.0889 0.5872,-0.16119 0.90722,-0.21465 0.32002,-0.0535 0.6576,-0.0885 1.01178,-0.10163 0.70839,-0.0255 1.4163,0.0392 2.10043,0.1987 0.68412,0.15947 1.34499,0.41522 1.93838,0.77329 0.59338,0.35806 1.11885,0.81986 1.52108,1.37653 0.40222,0.55667 0.92117,1.37523 1.07925,2.13677 0.12981,0.62539 0.0734,1.25844 -0.13288,1.83379 -0.0385,0.10712 0.4977,0.29416 0.62787,-0.0111 0.24265,-0.5698 0.23445,-1.24057 0.1026,-1.8741 -0.17834,-0.85666 -0.69031,-1.76937 -1.13671,-2.40019 -0.4464,-0.6308 -1.03123,-1.15292 -1.68895,-1.55276 -0.65772,-0.39984 -1.38674,-0.68003 -2.14271,-0.85021 -0.75599,-0.17016 -1.54036,-0.23166 -2.32498,-0.19142 -0.19617,0.0101 -0.38815,0.0268 -0.57528,0.0484 z\"/><path fill=\"#394655\" d=\"m -753.77185,413.0219 c -0.13663,-2.61847 2.18018,-4.94804 7.2193,-6.20054 7.65443,-1.90257 20.03831,1.84566 27.93811,5.67152 4.33357,2.09883 8.88981,3.89076 12.66635,7.19411 1.28185,1.12133 2.51799,2.28349 3.36855,4.40869 -1.65849,0.577 -4.10492,-0.92134 -5.87278,-2.13046 -6.96771,-4.76531 -14.69502,-8.08983 -22.67695,-9.12646 -6.71591,-0.87187 -8.86923,-3.11022 -14.75541,-2.56175 -3.72583,0.34716 -4.90626,2.13878 -7.88716,2.74489 z\"/><path fill=\"#394655\" d=\"m -720.16989,411.68353 c 0.28532,-2.32502 0.86962,3.90377 -0.31886,5.45995 -4.46007,5.84 -8.20289,12.32072 -12.42083,18.36519 -1.37385,1.96787 -3.29463,0.0414 -2.42738,-2.09874 0.88118,-2.1739 2.06053,-3.99898 3.34915,-5.8153 1.20809,-1.70147 2.81353,-3.0576 3.88834,-4.85958 2.06619,-3.46267 2.39577,-6.62873 4.25443,-10.2393 0.63712,-1.23818 3.5225,0.42546 3.67386,-0.80905 z\"/></g><g id=\"gopher-torso\" transform=\"matrix(0.69027452,0,0,0.73815345,593.77624,230.10102)\"><path fill=\"#394655\" d=\"m -140.71724,398.66408 c -9.31409,71.69689 -25.7611,141.32 -83.87724,188.8641 -73.31672,59.97949 -208.09131,67.90599 -303.42706,10.99618 -27.57065,-16.45805 -49.52457,-62.17665 -53.04177,-91.74122 -7.35191,-61.79791 19.82699,-103.64945 13.47928,-160.67805 -5.05249,-45.39216 -29.63784,-82.95495 -27.30836,-137.00138 1.56315,-36.26681 11.06536,-78.46439 40.50727,-100.88356 38.57103,-29.370718 83.60539,-46.188952 134.68095,-45.031125 72.73731,1.648875 151.17838,6.326503 212.18714,49.939365 43.544,31.12796 68.50323,82.53699 72.90385,135.3004 4.52019,54.19698 -0.16075,104.48555 -6.10406,150.23529 z\"/><path fill=\"#96d6ff\" d=\"m -158.93683,464.92976 c -15.56115,65.9367 -58.42288,127.39267 -134.42207,151.72082 -70.61462,22.6045 -163.49236,17.29949 -232.18476,-25.54762 -26.14623,-16.30879 -46.09162,-61.46233 -48.95901,-89.47579 -6.03547,-58.9646 19.04741,-102.17429 13.30293,-156.59502 -4.7951,-45.42661 -28.02123,-78.34585 -27.29597,-132.22289 0.47399,-35.21112 8.99044,-76.95773 37.82112,-98.79995 36.52466,-27.671205 78.3526,-45.238515 126.45621,-45.012482 76.22124,0.358155 162.16208,5.533182 222.84373,56.658952 55.47879,46.74224 63.38318,129.04796 60.81019,193.3049 -2.12217,52.99813 -7.67242,100.63054 -18.37237,145.96908 z\"/></g><g id=\"gopher-ear-near\" transform=\"matrix(0.40138799,-0.13710458,0.13710458,0.40138799,422.40539,53.173785)\"><path fill=\"#96d6ff\" d=\"m -626.57295,401.69566 c 2.24713,11.35067 0.36741,22.38948 -3.843,32.03835 -4.21053,9.64886 -10.54997,17.90531 -17.7192,24.34399 -7.1694,6.43883 -15.25457,11.1106 -24.57171,13.61082 -9.31727,2.5002 -20.94956,4.47176 -31.64526,1.82793 -10.69571,-2.64383 -18.09209,-9.81214 -24.14818,-17.25062 -6.05597,-7.43843 -12.44269,-16.56671 -23.09665,-25.35944 -10.65372,-8.79255 -20.95218,-17.78817 -25.30072,-26.87318 -4.34843,-9.08528 -7.1154,-18.36084 -7.98,-27.52156 -0.86459,-9.1606 0.24716,-17.36404 2.9617,-24.58398 2.71467,-7.22004 7.03243,-13.45488 12.66059,-18.5369 5.6283,-5.08191 12.56665,-9.01064 20.59229,-11.48936 8.02576,-2.47858 17.13537,-3.50537 27.20916,-2.66707 10.0738,0.83832 20.1809,3.47234 29.95223,7.6529 9.77122,4.18068 19.21426,9.9086 27.71179,16.89733 8.49741,6.98886 16.03465,15.24007 21.79567,24.41557 5.7609,9.17565 13.1742,22.14471 15.42129,33.49522 z\"/><path fill=\"#394655\" transform=\"matrix(13.851095,0,0,13.851095,10133.213,-6001.611)\" d=\"m -784.27135,455.90422 c -0.56339,0.0147 -1.08437,0.10666 -1.55902,0.26191 -0.63289,0.20699 -1.18231,0.52669 -1.63059,0.93484 -0.44828,0.40815 -0.79558,0.90361 -1.01756,1.4752 -0.22199,0.5716 -0.31844,1.21792 -0.26185,1.93717 0.0566,0.71926 0.26134,1.4471 0.59196,2.157 0.33063,0.7099 0.99621,1.41858 1.84494,2.08284 0.84872,0.66425 1.36325,1.36931 1.83382,1.93901 0.46898,0.56774 1.13678,0.9105 2.02675,0.98962 0.10256,0.009 0.12294,-0.31321 0.034,-0.33899 -0.78143,-0.21746 -1.26048,-0.77583 -1.72293,-1.21489 -0.42768,-0.5236 -0.87838,-1.16625 -1.63058,-1.78505 -0.75217,-0.61879 -1.47924,-1.25213 -1.78697,-1.89162 -0.30772,-0.63951 -0.50455,-1.29287 -0.56648,-1.9378 -0.062,-0.64492 0.0165,-1.22191 0.20772,-1.73042 0.1912,-0.50852 0.49539,-0.94884 0.89287,-1.30706 0.3975,-0.35822 0.88707,-0.63484 1.45426,-0.80994 0.2836,-0.0875 0.58767,-0.1494 0.90851,-0.1822 0.32084,-0.0328 0.65966,-0.0369 1.01552,-0.008 0.71174,0.0585 1.42446,0.24383 2.11396,0.53794 0.6895,0.29412 1.35628,0.69807 1.95502,1.19025 0.59873,0.49218 1.12894,1.07271 1.53474,1.71893 0.4058,0.64623 0.9285,1.5589 1.08808,2.35795 0.13104,0.65619 0.075,1.29927 -0.13103,1.88026 -0.0384,0.10817 0.49808,0.30362 0.62824,-0.002 0.24262,-0.57052 0.23429,-1.24452 0.10166,-1.89748 -0.17938,-0.88293 -0.69436,-1.871 -1.14416,-2.58711 -0.44981,-0.71609 -1.03943,-1.35821 -1.70275,-1.89855 -0.66333,-0.54034 -1.3987,-0.97968 -2.16052,-1.29649 -0.76184,-0.31679 -1.55154,-0.51173 -2.33984,-0.56369 -0.19709,-0.013 -0.38986,-0.0163 -0.57767,-0.0116 z\"/><path fill=\"#394655\" d=\"m -730.27274,382.91266 c 1.8068,-2.76405 6.31309,-3.63001 13.24575,-1.6171 10.53068,3.05761 22.43414,14.97755 28.94834,24.04709 3.57338,4.97534 7.6424,9.78266 9.64772,15.62449 0.68055,1.98294 1.27611,3.97774 0.68898,6.70435 -2.4056,-0.49416 -4.1871,-3.62313 -5.37952,-6.01329 -4.69962,-9.4202 -11.38574,-17.86492 -20.09536,-24.13889 -7.3284,-5.27852 -8.20487,-8.9719 -15.61502,-12.25742 -4.69053,-2.07967 -7.44128,-1.02076 -11.44089,-2.34923 z\"/><path fill=\"#394655\" d=\"m -689.31909,403.49962 c 2.08771,-2.1886 -1.9021,4.5559 -4.48533,5.36905 -9.69439,3.05157 -19.01784,7.22624 -28.57811,10.64488 -3.11327,1.11257 -3.94795,-2.11026 -1.30738,-3.72982 2.68251,-1.64492 5.45711,-2.73872 8.35507,-3.75217 2.71578,-0.94874 5.64428,-1.2851 8.27731,-2.4236 5.06052,-2.18718 7.83343,-5.20599 12.75841,-7.67984 1.68866,-0.84854 3.86766,2.73608 4.97603,1.5739 z\"/></g><g id=\"gopher-foot-near\" transform=\"matrix(0.13058783,-0.42795023,-0.60869797,-0.11092817,583.74249,926.66907)\"><path fill=\"#e1d6b9\" d=\"m 423.50332,581.83521 c -0.004,4.40048 -1.19837,7.58856 -3.37524,9.82844 -2.17687,2.23987 -5.33154,3.55156 -9.14619,4.44292 -3.81465,0.89135 -8.28246,1.39523 -13.05675,1.83828 -4.77428,0.44304 -9.85163,0.79076 -14.95001,1.09928 -5.09838,0.30851 -9.94541,0.34741 -14.40217,0.0862 -4.45676,-0.26122 -8.52354,-0.79908 -11.99271,-1.71189 -3.46915,-0.91282 -6.33736,-2.21356 -8.3562,-4.09288 -2.01885,-1.87935 -3.18709,-4.34475 -3.25466,-7.51083 -0.0676,-3.16607 0.9983,-5.4859 2.92534,-7.0838 1.92703,-1.5979 4.71248,-2.46394 8.09977,-2.84688 3.38729,-0.38293 7.37282,-0.28336 11.77044,-0.16051 4.39762,0.12284 9.21051,0.23456 14.33166,-0.12202 5.12115,-0.35659 10.27171,-1.47349 15.16022,-2.54099 4.88852,-1.06749 9.50395,-2.05149 13.43823,-2.27114 3.9343,-0.21967 7.17754,0.32322 9.39823,2.04598 2.22069,1.72276 3.41425,4.59936 3.41004,8.99986 z\"/><path fill=\"#394655\" d=\"m 411.91406,568.54883 c -3.75011,-0.0271 -8.08701,0.53975 -12.76172,1.28711 -5.34251,0.85413 -11.10706,1.92059 -17.00976,2.32617 -5.9027,0.40562 -11.41103,0.38326 -16.44727,0.41406 -5.03624,0.0309 -9.6045,0.1607 -13.50781,0.85938 -3.9033,0.69867 -7.13503,1.96743 -9.4082,3.96875 -2.27316,2.00131 -3.58535,4.71676 -3.65235,8.17578 -0.067,3.45901 1.21821,6.3073 3.54297,8.58008 2.32476,2.27278 5.68789,3.9795 9.76172,5.25 4.07385,1.27051 8.85237,2.11894 14.05664,2.59765 5.20427,0.47871 10.83381,0.56134 16.70313,0.22266 5.86931,-0.33868 11.47146,-0.78653 16.60547,-1.34961 5.13399,-0.56309 9.79334,-1.22365 13.70703,-2.34375 1.48913,-0.4262 2.86677,-0.9287 4.12695,-1.51953 2.54507,-1.19325 2.05015,-6.17249 -0.0996,-4.54102 -1.99172,1.51153 -4.14364,1.68162 -7.15735,2.35061 -3.67269,0.81527 -8.18136,0.99111 -12.55008,1.3428 -4.3687,0.35167 -8.7789,1.78431 -13.31332,2.07736 -4.53444,0.29304 -8.86787,0.32801 -12.93181,0.0702 -4.06396,-0.25785 -7.85651,-0.78075 -11.12475,-1.64296 -3.26823,-0.86221 -5.99695,-2.08037 -7.8846,-3.81399 -1.88765,-1.73365 -2.92537,-3.9871 -2.97865,-6.80086 -0.0533,-2.81374 0.90176,-4.8192 2.66881,-6.10562 1.76704,-1.28641 5.61732,-0.58475 8.69196,-0.71399 3.07463,-0.12925 6.90624,-0.54484 10.78772,-0.41733 3.88147,0.12754 6.54592,-0.48119 11.04844,-1.2139 4.50252,-0.73264 9.15212,-2.3434 13.88736,-3.72101 4.73523,-1.37761 9.22461,-2.34259 13.00861,-2.55385 0.473,-0.0264 0.93707,-0.0422 1.38868,-0.0449 1.16046,-0.007 2.25007,0.0442 3.25,0.23633 1.15313,0.22156 2.31543,-2.86146 -0.83789,-2.92773 -0.51177,-0.0108 -1.03459,-0.045 -1.57032,-0.0488 z\"/></g>","face":"<path fill=\"#394655\" d=\"m 238.94298,396.17495 c 0.28898,9.69187 2.70884,19.04444 6.81667,27.72203 4.10785,8.67759 9.90187,16.6826 16.93048,23.61759 7.0286,6.93499 15.28999,12.79937 24.35334,17.11757 9.06335,4.3182 18.9292,7.08762 29.19778,7.78254 10.26858,0.69493 19.97212,-0.76005 28.74893,-4.04654 8.7768,-3.28648 16.62593,-8.40302 23.16095,-14.96184 6.53501,-6.55882 11.7547,-14.55913 15.26473,-23.55928 3.51003,-9.00014 5.30884,-19.00012 5.01389,-29.51213 -0.29495,-10.512 -2.65358,-20.53184 -6.65431,-29.57637 -4.00073,-9.04453 -9.64201,-17.11227 -16.51375,-23.78857 -6.87175,-6.6763 -14.97384,-11.96102 -23.92256,-15.52417 -8.94873,-3.56316 -18.74622,-5.40815 -29.01886,-5.26548 -10.27265,0.14267 -20.05108,2.24855 -28.94069,5.86655 -8.88961,3.61801 -16.88832,8.75057 -23.57089,15.03453 -6.68259,6.28397 -12.04755,13.72135 -15.66597,22.00093 -3.61843,8.27958 -5.48872,17.40076 -5.19974,27.09264 z\"/><path fill=\"#ffffff\" d=\"m 243.99828,393.96091 c -6.5e-4,9.1197 1.97862,18.06777 5.5857,26.47537 3.60707,8.40761 8.84455,16.27488 15.33741,23.12935 6.49286,6.85446 14.24081,12.68987 22.82269,16.979 8.58188,4.28911 17.99398,7.02839 27.80381,7.72015 9.80983,0.69176 19.08666,-0.72997 27.46377,-3.89139 8.37712,-3.16144 15.85721,-8.06162 22.088,-14.29695 6.2308,-6.23534 11.21263,-13.80633 14.58671,-22.27769 3.37408,-8.47136 5.13943,-17.84308 4.93607,-27.64546 -0.20336,-9.80238 -2.35537,-19.09801 -6.05565,-27.46337 -3.70029,-8.36536 -8.94754,-15.80002 -15.3504,-21.96042 -6.40287,-6.16041 -13.96049,-11.04771 -22.3098,-14.39607 -8.34931,-3.34836 -17.49211,-5.16228 -27.08737,-5.21152 -9.59527,-0.0493 -18.73785,1.6614 -27.07129,4.753 -8.33344,3.0916 -15.85606,7.56741 -22.18643,13.14595 -6.33038,5.57855 -11.46789,12.26212 -15.02549,19.8224 -3.55759,7.56029 -5.53677,15.99793 -5.53773,25.11765 z\"/><path fill=\"#394655\" d=\"m 438.55102,352.11721 c -0.19207,7.67104 1.3721,15.9595 3.70781,24.52563 2.33572,8.56614 5.37116,17.42168 8.44086,25.8865 3.06972,8.46482 6.18097,16.49838 9.55619,23.36366 3.37521,6.86528 7.0679,12.56216 11.62457,16.64865 4.55667,4.08651 9.59385,6.20522 15.02915,6.6662 5.43531,0.46098 12.2417,1.39966 18.06305,-1.24668 5.82135,-2.64635 11.5641,-6.76818 16.67896,-12.23324 5.11488,-5.46506 9.60139,-12.27727 12.89353,-20.28359 3.29213,-8.00633 5.07,-16.4449 5.31327,-24.82485 0.24327,-8.37994 -1.04934,-16.69764 -3.79742,-24.48563 -2.74808,-7.788 -8.97558,-17.39159 -14.42724,-23.70302 -5.45165,-6.31143 -12.15648,-11.67967 -19.77239,-15.70374 -7.61592,-4.02406 -15.40753,-6.32609 -22.785,-7.06322 -7.37747,-0.73713 -14.34197,0.0937 -20.33454,2.36536 -5.99257,2.27166 -11.00976,5.98246 -14.52065,11.02151 -3.51091,5.03904 -5.47808,11.39542 -5.67015,19.06646 z\"/><path fill=\"#ffffff\" d=\"m 441.91522,353.02235 c -0.39831,7.12057 0.70126,14.90821 2.63607,23.02083 1.93481,8.11263 4.68123,16.55273 7.72403,24.6093 3.04279,8.05658 6.36519,15.68861 9.92303,22.18623 3.55784,6.49762 7.37795,11.86457 11.82787,15.70469 4.44993,3.84012 9.1652,5.81983 14.15225,6.24556 4.98705,0.42575 11.31239,1.43505 16.53182,-1.05379 5.21943,-2.48885 10.34666,-6.35582 14.90259,-11.47164 4.55593,-5.11583 8.53908,-11.48367 11.4313,-18.95495 2.89223,-7.47128 4.41031,-15.33444 4.53317,-23.1371 0.12287,-7.80266 -1.15044,-15.54226 -3.7466,-22.7946 -2.59618,-7.25233 -8.56717,-16.40653 -13.62794,-22.30102 -5.06077,-5.89449 -11.25588,-10.9212 -18.26204,-14.71035 -7.00617,-3.78912 -14.1445,-5.98464 -20.87332,-6.73823 -6.72882,-0.75359 -13.0476,-0.0636 -18.47219,1.95039 -5.42458,2.01406 -9.95141,5.34867 -13.17078,9.92841 -3.21936,4.57973 -5.11095,10.39571 -5.50926,17.51627 z\"/>","shadow":"<path fill=\"#000000\" d=\"m 305.7421,277.02664 c 3.58833,0.0419 7.17368,0.20453 10.74414,0.48242 19.23332,0.59147 38.5952,2.14126 57.67578,5.28321 -65.38914,-0.97548 -128.36762,55.78815 -129.17383,117.46679 -0.90554,69.27917 18.30292,92.54293 18.47009,132.04117 0.20228,47.79437 -18.13025,83.08739 6.98499,116.85922 18.85992,25.36046 37.77996,41.44422 56.03711,50.91993 -13.16871,-0.26051 -26.33551,-1.75162 -39.27148,-4.34376 -4.71619,6.54766 -3.49003,18.06353 -12.50782,20.69141 -7.30106,1.61432 -11.43393,-6.79216 -9.39648,-12.93359 0.68532,-4.52945 2.44141,-8.55813 4.22656,-12.72852 -20.9491,-8.02354 -43.95706,-16.40104 -56.70312,-36.22656 -15.30016,-21.37413 -22.52738,-48.1286 -20.44336,-74.18945 0.18669,-4.94493 0.55022,-9.79898 1.0039,-14.70508 -4.10462,-1.82971 -9.17306,-8.98241 -4.04297,-12.19531 3.19588,0.41037 7.95446,-0.85578 7.05274,-5.04102 5.87177,-28.15818 9.76231,-57.90136 1.37695,-85.99414 -7.36923,-26.81027 -16.09525,-53.80165 -14.06054,-82.00195 0.51931,-13.43163 3.39016,-26.66722 7.26953,-39.43555 0.27832,-4.98522 -6.69237,-5.43153 -9.99024,-7.77539 -9.95109,-3.92712 -20.08166,-9.75884 -24.25976,-20.16992 -5.62698,-11.95887 0.43817,-27.43718 12.75586,-32.28321 18.32545,-8.35491 41.41191,-2.02614 54.23437,13.16797 2.74201,4.38274 5.94776,4.52242 9.66797,1.18555 21.9297,-12.78172 47.23126,-18.36715 72.34961,-18.07422 z m -106.48828,31.38867 c -0.16676,-0.0128 -0.33806,-0.003 -0.51172,0.0293 -6.14946,1.21584 1.92926,8.27267 2.51172,2.39844 0.10688,-1.20112 -0.83273,-2.3381 -2,-2.42774 z m -6.73438,246.75781 c -3.36491,0.13256 -3.5676,7.09237 0.67969,6.26563 2.08959,-0.65678 1.94346,-7.03 0.46484,-6.07227 -0.41434,-0.14861 -0.79643,-0.20707 -1.14453,-0.19336 z m 225.54883,145.74024 c -0.96685,2.12358 -2.53605,3.93989 -4.93359,5.21094 -2.0749,0.37342 -3.8401,-0.0848 -5.37891,-1.01758 3.55975,-1.26984 6.99888,-2.68165 10.3125,-4.19336 z\"/><ellipse fill=\"#000000\" transform=\"scale(-1,1)\" cx=\"-420.63373\" cy=\"448.3345\" rx=\"22.450642\" ry=\"16.01136\"/>","eyeShadow":"<path fill=\"#000000\" transform=\"scale(0.93750002)\" d=\"M 175.66406 101.61133 C 172.40055 102.12806 169.1691 102.85968 165.99805 103.82031 C 157.13896 106.36364 148.72237 110.55467 141.29883 116.01172 C 126.2398 127.06917 115.80913 144.82119 115.13867 163.6582 C 113.77629 183.23021 121.81245 202.62752 134.45508 217.30664 C 148.75843 233.95356 169.54789 245.22263 191.57031 246.74805 C 199.75594 247.14639 208.09119 246.37125 215.96094 244.02344 C 227.61155 240.37815 238.39605 233.76171 246.44727 224.52734 C 246.49456 224.47549 246.53882 224.42114 246.58594 224.36914 C 227.82197 237.23677 205.46457 244.36382 182.08789 233.63477 C 149.96993 218.89377 114.85319 178.19057 140.99219 133.44336 C 147.10406 122.98047 158.74933 111.27781 175.66406 101.61133 z\"/><path fill=\"#000000\" transform=\"scale(0.93750002)\" d=\"M 345.39062 94.865234 C 339.54355 97.141876 334.36764 100.94581 331.10547 106.41992 C 325.52006 115.45945 325.39634 126.55697 326.58008 136.78711 C 329.49669 155.31813 335.89371 173.14257 343.58398 190.18945 C 348.3973 200.14042 353.82839 210.49192 363.00195 217.10938 C 368.38003 221.054 375.17066 221.99497 381.66211 222.13672 C 386.93798 222.594 392.34649 221.46886 396.72266 218.39844 C 402.30765 214.97218 407.09016 210.5344 411.08984 205.45312 C 403.47773 209.68589 395.23124 212.93409 386.76172 214.07422 C 352.67416 218.66292 341.53098 153.7656 335.95898 128.85547 C 332.55364 113.63161 334.06418 104.89346 345.39062 94.865234 z\"/>","mouth":"<path fill=\"#8dc9f0\" d=\"m 426.41517,448.17343 -6.36763,0.091 -3.71113,-0.0902 c -1.18372,-0.0288 -2.23819,0.58828 -3.00662,1.49796 -0.76845,0.9097 -1.14658,2.16953 -1.32551,3.54434 l -1.01303,7.78271 -1.40711,7.81059 c -0.25342,1.40669 0.0841,2.64672 0.70518,3.54923 0.6211,0.90248 1.57363,1.41667 2.69674,1.446 l 3.7446,0.0979 7.40657,-0.18956 c 1.42055,-0.0364 2.74014,-0.64271 3.70785,-1.57397 0.96771,-0.93128 1.54004,-2.19769 1.65553,-3.57984 l 0.6476,-7.75042 0.52522,-7.73815 c 0.0935,-1.37735 -0.46676,-2.61114 -1.25366,-3.49464 -0.78689,-0.88351 -1.85738,-1.41055 -3.00457,-1.40281 z\"/><path fill=\"#2e3436\" d=\"m 429.18069,448.17341 -6.36763,0.0828 -3.71113,-0.0821 c -1.18372,-0.0262 -2.23819,0.53559 -3.00662,1.36379 -0.76845,0.82822 -1.14658,1.97521 -1.32551,3.22687 l -1.01303,7.08562 -1.40711,7.111 c -0.25342,1.28069 0.0841,2.40965 0.70518,3.23132 0.6211,0.82165 1.57363,1.28978 2.69674,1.31649 l 3.7446,0.0891 7.40657,-0.17258 c 1.42055,-0.0331 2.74014,-0.58514 3.70785,-1.43299 0.96771,-0.84787 1.54004,-2.00084 1.65553,-3.2592 l 0.6476,-7.05621 0.52522,-7.04505 c 0.0935,-1.25398 -0.46676,-2.37726 -1.25366,-3.18163 -0.78689,-0.80437 -1.85738,-1.2842 -3.00457,-1.27716 z\"/><path fill=\"#ffffff\" d=\"m 428.01812,450.31833 -5.19684,0.0698 -2.47497,-0.10149 c -0.94018,-0.0386 -1.80825,0.43586 -2.46124,1.11384 -0.65298,0.67797 -1.03424,1.61771 -1.21175,2.64338 l -1.0026,5.79325 -1.25494,5.80832 c -0.22406,1.03701 0.002,1.97056 0.48938,2.64162 0.48783,0.67105 1.26653,1.03411 2.19892,1.07115 l 2.54193,0.101 5.88547,-0.12754 c 1.11447,-0.0242 2.17518,-0.47212 2.97321,-1.1643 0.79803,-0.69218 1.30904,-1.6349 1.43939,-2.66511 l 0.73009,-5.77006 0.63032,-5.76301 c 0.11259,-1.02637 -0.28558,-1.94744 -0.89178,-2.6062 -0.60618,-0.65877 -1.45658,-1.05733 -2.39458,-1.04471 z\"/><path fill=\"#394655\" d=\"m 399.03925,442.16535 c 0.17729,2.27145 1.57656,4.32647 3.56538,6.17684 1.98881,1.85037 4.73553,3.49055 7.9169,4.83408 3.18137,1.34353 6.76993,2.37673 10.40491,2.92876 3.63499,0.55204 7.31771,0.61337 10.93742,0.17695 3.61969,-0.43645 6.8614,-1.30517 9.67542,-2.37849 2.81402,-1.07332 5.17844,-2.3467 7.04073,-3.75925 1.86231,-1.41254 3.23922,-2.97722 4.10853,-4.72358 0.86932,-1.74636 1.22997,-3.67959 0.91461,-5.76285 -0.31535,-2.08326 -1.29186,-4.11481 -2.79935,-5.98131 -1.5075,-1.86649 -3.53491,-3.56576 -5.91642,-4.97983 -2.3815,-1.41407 -5.11304,-2.54212 -8.12844,-3.28158 -3.0154,-0.73946 -6.31783,-1.09096 -9.93094,-0.97174 -3.6131,0.11924 -7.2186,0.69446 -10.6419,1.64517 -3.4233,0.95069 -6.6496,2.2832 -9.33875,3.91065 -2.68913,1.62746 -4.89892,3.50256 -6.18894,5.61926 -1.32139,2.16817 -1.77021,4.61153 -1.61916,6.54692 z\"/><path fill=\"#e1d0cb\" d=\"m 406.68858,441.6553 c 0.31019,1.80429 1.36577,3.48937 2.98663,4.99917 1.62086,1.5098 3.80505,2.84719 6.28703,3.91437 2.48197,1.06719 5.24944,1.8562 8.07117,2.27071 2.82174,0.4145 5.70079,0.45265 8.53169,0.10713 2.83089,-0.34553 5.35911,-1.02976 7.553,-1.90451 2.19389,-0.87475 4.04484,-1.93848 5.497,-3.12538 1.45217,-1.1869 2.50911,-2.50179 3.13219,-3.93394 0.62308,-1.43214 0.81446,-2.98543 0.48985,-4.63056 -0.32461,-1.64514 -1.13916,-3.22548 -2.3414,-4.6674 -1.20224,-1.44192 -2.78948,-2.74346 -4.65903,-3.82078 -1.86955,-1.07733 -4.01937,-1.92982 -6.38974,-2.4811 -2.37037,-0.55129 -4.96168,-0.80162 -7.76722,-0.68542 -2.80553,0.11621 -5.57317,0.58631 -8.1874,1.34158 -2.61424,0.75528 -5.07126,1.79757 -7.14628,3.06167 -2.07504,1.26412 -3.75959,2.75051 -4.8326,4.37276 -1.07302,1.62225 -1.53509,3.37741 -1.22489,5.1817 z\"/><path fill=\"#394655\" d=\"m 416.72685,430.64391 c 0.45232,1.29294 1.43586,2.44115 2.79664,3.4102 1.36078,0.96906 3.0934,1.76079 4.97332,2.36791 1.87992,0.60712 3.89927,1.0315 5.87533,1.25741 1.97606,0.2259 3.90879,0.25223 5.71982,0.052 1.81102,-0.20028 3.33955,-0.60742 4.63321,-1.17435 1.29367,-0.56695 2.35232,-1.29343 3.18646,-2.14861 0.83413,-0.85519 1.44471,-1.8405 1.79916,-2.93195 0.35445,-1.09146 0.45213,-2.29028 0.21175,-3.55738 -0.24038,-1.2671 -0.80099,-2.48156 -1.64917,-3.57911 -0.84818,-1.09755 -1.9831,-2.07741 -3.35494,-2.8723 -1.37184,-0.7949 -2.98056,-1.40441 -4.76729,-1.7664 -1.78672,-0.36199 -3.75169,-0.47615 -5.82322,-0.29097 -2.07153,0.18518 -4.05358,0.65136 -5.84566,1.3298 -1.79207,0.67844 -3.39432,1.56902 -4.69144,2.60198 -1.29713,1.03296 -2.28898,2.20893 -2.84443,3.45293 -0.55546,1.24399 -0.67186,2.55593 -0.21954,3.84888 z\"/>"},"eyes":[{"name":"near","white":[[107.64,157.03],[107.81,161.58],[108.29,166.08],[109.08,170.54],[110.18,174.93],[111.56,179.26],[113.23,183.51],[115.17,187.66],[117.37,191.72],[119.82,195.65],[122.51,199.46],[125.43,203.13],[128.57,206.64],[131.92,209.98],[135.46,213.13],[139.2,216.09],[143.1,218.83],[147.17,221.34],[151.39,223.62],[155.75,225.63],[160.23,227.37],[164.83,228.82],[169.53,229.98],[174.32,230.82],[179.19,231.34],[184.05,231.51],[188.81,231.34],[193.46,230.83],[197.99,230.01],[202.4,228.88],[206.66,227.44],[210.77,225.72],[214.72,223.72],[218.51,221.45],[222.11,218.92],[225.53,216.15],[228.75,213.15],[231.76,209.92],[234.55,206.48],[237.11,202.85],[239.44,199.02],[241.51,195.03],[243.33,190.87],[244.88,186.56],[246.16,182.12],[247.14,177.55],[247.83,172.87],[248.21,168.09],[248.27,163.22],[248.01,158.37],[247.43,153.61],[246.55,148.95],[245.38,144.42],[243.93,140.02],[242.21,135.76],[240.24,131.66],[238.01,127.72],[235.55,123.95],[232.87,120.37],[229.97,116.98],[226.86,113.8],[223.57,110.83],[220.09,108.07],[216.44,105.55],[212.62,103.26],[208.66,101.21],[204.55,99.4],[200.31,97.86],[195.95,96.58],[191.48,95.56],[186.9,94.82],[182.22,94.36],[177.46,94.19],[172.71,94.31],[168.03,94.72],[163.46,95.39],[158.98,96.33],[154.63,97.52],[150.39,98.95],[146.3,100.61],[142.34,102.49],[138.55,104.59],[134.92,106.89],[131.47,109.4],[128.21,112.09],[125.14,114.97],[122.29,118.03],[119.65,121.26],[117.25,124.65],[115.09,128.21],[113.18,131.91],[111.54,135.77],[110.17,139.76],[109.08,143.89],[108.29,148.15],[107.81,152.53],[107.64,157.03],[107.64,157.03],[107.64,157.03],[107.64,157.03],[107.64,157.03],[107.64,157.03],[107.64,157.03]],"outline":{"d":"m 238.94298,396.17495 c 0.28898,9.69187 2.70884,19.04444 6.81667,27.72203 4.10785,8.67759 9.90187,16.6826 16.93048,23.61759 7.0286,6.93499 15.28999,12.79937 24.35334,17.11757 9.06335,4.3182 18.9292,7.08762 29.19778,7.78254 10.26858,0.69493 19.97212,-0.76005 28.74893,-4.04654 8.7768,-3.28648 16.62593,-8.40302 23.16095,-14.96184 6.53501,-6.55882 11.7547,-14.55913 15.26473,-23.55928 3.51003,-9.00014 5.30884,-19.00012 5.01389,-29.51213 -0.29495,-10.512 -2.65358,-20.53184 -6.65431,-29.57637 -4.00073,-9.04453 -9.64201,-17.11227 -16.51375,-23.78857 -6.87175,-6.6763 -14.97384,-11.96102 -23.92256,-15.52417 -8.94873,-3.56316 -18.74622,-5.40815 -29.01886,-5.26548 -10.27265,0.14267 -20.05108,2.24855 -28.94069,5.86655 -8.88961,3.61801 -16.88832,8.75057 -23.57089,15.03453 -6.68259,6.28397 -12.04755,13.72135 -15.66597,22.00093 -3.61843,8.27958 -5.48872,17.40076 -5.19974,27.09264 z","m":"matrix(1,0,0,1,-136.35428,-236.92931)"},"pupil":[161.213,157.914,20.214],"light":[8.947,-9.279,9.941],"ring":3.83},{"name":"far","white":[[305.56,116.09],[305.48,119.71],[305.64,123.42],[306.0,127.23],[306.57,131.12],[307.3,135.09],[308.2,139.11],[309.23,143.19],[310.38,147.31],[311.64,151.44],[313.0,155.57],[314.43,159.67],[315.92,163.72],[317.47,167.71],[319.06,171.61],[320.69,175.4],[322.37,179.06],[324.08,182.57],[325.84,185.91],[327.65,189.06],[329.5,192.02],[331.42,194.76],[333.42,197.28],[335.5,199.57],[337.67,201.61],[339.92,203.38],[342.21,204.85],[344.55,206.02],[346.93,206.9],[349.35,207.52],[351.82,207.86],[354.42,208.1],[357.17,208.33],[360.0,208.43],[362.86,208.28],[365.67,207.78],[368.36,206.81],[370.96,205.45],[373.53,203.86],[376.06,202.06],[378.53,200.03],[380.94,197.79],[383.26,195.33],[385.49,192.67],[387.6,189.81],[389.6,186.74],[391.45,183.48],[393.16,180.02],[394.69,176.38],[396.02,172.61],[397.12,168.79],[397.99,164.93],[398.64,161.05],[399.05,157.15],[399.22,153.24],[399.17,149.35],[398.88,145.48],[398.37,141.64],[397.63,137.85],[396.66,134.11],[395.48,130.45],[393.92,126.69],[391.91,122.75],[389.59,118.79],[387.05,114.94],[384.43,111.34],[381.85,108.15],[379.23,105.27],[376.42,102.56],[373.45,100.0],[370.31,97.62],[367.02,95.43],[363.59,93.44],[360.07,91.67],[356.56,90.17],[353.05,88.93],[349.56,87.94],[346.11,87.2],[342.71,86.7],[339.39,86.44],[336.14,86.42],[332.99,86.64],[329.95,87.08],[327.03,87.75],[324.24,88.65],[321.61,89.77],[319.13,91.1],[316.83,92.65],[314.71,94.41],[312.79,96.39],[311.07,98.58],[309.57,100.97],[308.3,103.57],[307.26,106.38],[306.45,109.4],[305.88,112.64],[305.56,116.09],[305.56,116.09],[305.56,116.09],[305.56,116.09],[305.56,116.09],[305.56,116.09],[305.56,116.09]],"outline":{"d":"m 438.55102,352.11721 c -0.19207,7.67104 1.3721,15.9595 3.70781,24.52563 2.33572,8.56614 5.37116,17.42168 8.44086,25.8865 3.06972,8.46482 6.18097,16.49838 9.55619,23.36366 3.37521,6.86528 7.0679,12.56216 11.62457,16.64865 4.55667,4.08651 9.59385,6.20522 15.02915,6.6662 5.43531,0.46098 12.2417,1.39966 18.06305,-1.24668 5.82135,-2.64635 11.5641,-6.76818 16.67896,-12.23324 5.11488,-5.46506 9.60139,-12.27727 12.89353,-20.28359 3.29213,-8.00633 5.07,-16.4449 5.31327,-24.82485 0.24327,-8.37994 -1.04934,-16.69764 -3.79742,-24.48563 -2.74808,-7.788 -8.97558,-17.39159 -14.42724,-23.70302 -5.45165,-6.31143 -12.15648,-11.67967 -19.77239,-15.70374 -7.61592,-4.02406 -15.40753,-6.32609 -22.785,-7.06322 -7.37747,-0.73713 -14.34197,0.0937 -20.33454,2.36536 -5.99257,2.27166 -11.00976,5.98246 -14.52065,11.02151 -3.51091,5.03904 -5.47808,11.39542 -5.67015,19.06646 z","m":"matrix(1,0,0,1,-136.35428,-236.92931)"},"pupil":[383.426,144.527,15.51],"light":[6.258,-5.851,7.628],"ring":4.31}],"pupilFill":"#394455","layerOpacity":{"shadow":0.06,"eyeShadow":0.06},"layerTransform":{"body":"translate(-136.35428,-236.92931)","shadow":"translate(-136.35428,-236.92931)","face":"translate(-136.35428,-236.92931)","eyeShadow":"","mouth":"translate(-136.35428,-236.92931)"},"skin":"#96d6ff","torsoClip":{"d":"m -158.93683,464.92976 c -15.56115,65.9367 -58.42288,127.39267 -134.42207,151.72082 -70.61462,22.6045 -163.49236,17.29949 -232.18476,-25.54762 -26.14623,-16.30879 -46.09162,-61.46233 -48.95901,-89.47579 -6.03547,-58.9646 19.04741,-102.17429 13.30293,-156.59502 -4.7951,-45.42661 -28.02123,-78.34585 -27.29597,-132.22289 0.47399,-35.21112 8.99044,-76.95773 37.82112,-98.79995 36.52466,-27.671205 78.3526,-45.238515 126.45621,-45.012482 76.22124,0.358155 162.16208,5.533182 222.84373,56.658952 55.47879,46.74224 63.38318,129.04796 60.81019,193.3049 -2.12217,52.99813 -7.67242,100.63054 -18.37237,145.96908 z","transform":"matrix(0.690275,0,0,0.738153,457.42196,-6.82829)"},"paddles":{"near":{"fill":"m 423.50332,581.83521 c -0.004,4.40048 -1.19837,7.58856 -3.37524,9.82844 -2.17687,2.23987 -5.33154,3.55156 -9.14619,4.44292 -3.81465,0.89135 -8.28246,1.39523 -13.05675,1.83828 -4.77428,0.44304 -9.85163,0.79076 -14.95001,1.09928 -5.09838,0.30851 -9.94541,0.34741 -14.40217,0.0862 -4.45676,-0.26122 -8.52354,-0.79908 -11.99271,-1.71189 -3.46915,-0.91282 -6.33736,-2.21356 -8.3562,-4.09288 -2.01885,-1.87935 -3.18709,-4.34475 -3.25466,-7.51083 -0.0676,-3.16607 0.9983,-5.4859 2.92534,-7.0838 1.92703,-1.5979 4.71248,-2.46394 8.09977,-2.84688 3.38729,-0.38293 7.37282,-0.28336 11.77044,-0.16051 4.39762,0.12284 9.21051,0.23456 14.33166,-0.12202 5.12115,-0.35659 10.27171,-1.47349 15.16022,-2.54099 4.88852,-1.06749 9.50395,-2.05149 13.43823,-2.27114 3.9343,-0.21967 7.17754,0.32322 9.39823,2.04598 2.22069,1.72276 3.41425,4.59936 3.41004,8.99986 z","outline":"m 411.91406,568.54883 c -3.75011,-0.0271 -8.08701,0.53975 -12.76172,1.28711 -5.34251,0.85413 -11.10706,1.92059 -17.00976,2.32617 -5.9027,0.40562 -11.41103,0.38326 -16.44727,0.41406 -5.03624,0.0309 -9.6045,0.1607 -13.50781,0.85938 -3.9033,0.69867 -7.13503,1.96743 -9.4082,3.96875 -2.27316,2.00131 -3.58535,4.71676 -3.65235,8.17578 -0.067,3.45901 1.21821,6.3073 3.54297,8.58008 2.32476,2.27278 5.68789,3.9795 9.76172,5.25 4.07385,1.27051 8.85237,2.11894 14.05664,2.59765 5.20427,0.47871 10.83381,0.56134 16.70313,0.22266 5.86931,-0.33868 11.47146,-0.78653 16.60547,-1.34961 5.13399,-0.56309 9.79334,-1.22365 13.70703,-2.34375 1.48913,-0.4262 2.86677,-0.9287 4.12695,-1.51953 2.54507,-1.19325 2.05015,-6.17249 -0.0996,-4.54102 -1.99172,1.51153 -4.55969,2.50355 -7.57031,3.20703 -3.66893,0.85731 -7.96668,1.34146 -12.5586,1.76758 -4.59191,0.42612 -9.47527,0.75991 -14.3789,1.05664 -4.90363,0.29673 -9.56506,0.33523 -13.85156,0.084 -4.28652,-0.25124 -8.19851,-0.76855 -11.53516,-1.64649 -3.33664,-0.87795 -6.09539,-2.12996 -8.03711,-3.9375 -1.94173,-1.80756 -3.06587,-4.17751 -3.13086,-7.22265 -0.065,-3.04513 0.96102,-5.2776 2.81445,-6.81446 1.85342,-1.53686 4.53117,-2.36997 7.78907,-2.73828 3.2579,-0.36831 7.09262,-0.27244 11.32226,-0.1543 4.22963,0.11816 8.85767,0.22578 13.7832,-0.11718 4.92553,-0.34297 9.88026,-1.41664 14.58204,-2.44336 4.70178,-1.02671 9.13982,-1.97234 12.92382,-2.1836 0.473,-0.0264 0.93707,-0.0422 1.38868,-0.0449 1.16046,-0.007 2.25007,0.0442 3.25,0.23633 1.15313,0.22156 2.31543,-2.86146 -0.83789,-2.92773 -0.51177,-0.0108 -1.03459,-0.045 -1.57032,-0.0488 z","frame":{"bx":423.503,"by":585.023,"tx":344.966,"w":28.56},"rest":[-0.43504,-0.104571,-0.074059,0.614275,362.81287,-3.47048]},"far":{"fill":"m 419.84023,584.57289 c -1.11092,4.23495 -3.11543,7.14238 -5.84936,9.02308 -2.73394,1.8807 -6.19236,2.76095 -10.13743,3.23943 -3.94504,0.47846 -8.37351,0.59759 -13.05363,0.66122 -4.6801,0.0636 -9.60653,0.0259 -14.5852,-0.15006 -4.97865,-0.17599 -9.67742,-0.66266 -13.94891,-1.44453 -4.27148,-0.78187 -8.12262,-1.83504 -11.28827,-3.15781 -3.16564,-1.32277 -5.63542,-2.92368 -7.07427,-4.89074 -1.43884,-1.96709 -1.83785,-4.30021 -0.94134,-7.07932 0.89648,-2.77911 2.64686,-4.65171 5.05838,-5.71202 2.41152,-1.06032 5.47772,-1.29847 8.97039,-1.04717 3.49268,0.25132 7.40119,0.98198 11.60615,1.60695 4.20496,0.62498 8.71575,1.10136 13.55734,0.95747 4.84159,-0.14387 9.82241,-1.20624 14.59946,-2.18657 4.77703,-0.9803 9.35663,-1.80521 13.2055,-1.76209 3.8489,0.0431 6.93814,0.92314 8.72484,2.84805 1.78673,1.92488 0.0493,13.32997 1.15633,9.09414 z","outline":"m 411.66722,570.50504 c -3.64483,-0.3204 -7.91192,0.0353 -12.44327,0.67313 -5.17866,0.72899 -10.69026,1.78243 -16.25596,1.96339 -5.56571,0.181 -10.75654,-0.27799 -15.6406,-0.87383 -4.8841,-0.59575 -9.46828,-1.26261 -13.59381,-1.35067 -4.12552,-0.0881 -7.77812,0.41271 -10.6665,1.77043 -2.88834,1.35772 -5.00621,3.55109 -6.11385,6.60546 -1.10762,3.05438 -0.68341,5.7953 0.96623,8.19507 1.64966,2.39979 4.51594,4.46252 8.19691,6.21125 3.681,1.74874 8.16283,3.1933 13.12136,4.28264 4.95854,1.08935 10.4013,1.79657 16.15733,2.05756 5.756,0.26106 11.2421,0.29972 16.33832,0.21929 5.09618,-0.0804 9.79866,-0.25121 13.94009,-0.87517 1.57579,-0.23741 3.06793,-0.55279 4.47088,-0.96129 2.8331,-0.82603 3.60613,-5.66983 1.06694,-4.35369 -2.35253,1.21937 -5.13009,1.88834 -8.23473,2.27934 -3.78352,0.47652 -8.03435,0.60519 -12.52976,0.67623 -4.49538,0.071 -9.22983,0.0403 -14.01368,-0.12137 -4.78387,-0.16172 -9.29761,-0.62006 -13.39935,-1.36274 -4.10176,-0.74271 -7.79879,-1.74643 -10.8363,-3.01023 -3.03748,-1.2638 -5.40588,-2.79646 -6.78423,-4.6796 -1.37835,-1.88316 -1.75885,-4.11616 -0.89417,-6.78092 0.86467,-2.66475 2.54876,-4.4645 4.86314,-5.48862 2.31437,-1.0241 5.2526,-1.265 8.60072,-1.03925 3.34811,0.22576 7.09649,0.90864 11.13305,1.49473 4.03653,0.5862 8.37113,1.03632 13.02879,0.89877 4.65766,-0.13756 9.45383,-1.14909 14.04535,-2.09377 4.59152,-0.94468 8.9823,-1.75345 12.66755,-1.73592 0.46066,0.002 0.91144,0.0161 1.3482,0.0436 1.1223,0.0708 2.1698,0.20509 3.10067,0.47739 1.0735,0.314 2.95461,-2.6047 -0.11758,-2.94357 -0.49859,-0.055 -1.54942,0.19872 -1.52174,-0.17766 z","frame":{"bx":419.84,"by":585.077,"tx":342.486,"w":24.896},"rest":[-0.437785,0.092404,0.196937,0.586544,411.70793,-59.25578]}},"edge":{"y":[44,48,52,56,60,64,68,72,76,80,84,88,92,96,100,104,108,112,116,120,124,128,132,136,140,144,148,152,156,160,164,168,172,176,180,184,188,192,196,200,204,208,212,216,220,224,228,232,236,240,244,248,252,256,260,264,268,272,276,280,284,288,292,296,300,304,308,312,316,320,324,328,332,336,340,344,348,352,356,360,364,368,372,376,380,384,388,392,396,400,404,408,412,416,420,424,428,432,436,440,444,448,452,456,460],"left":[142.6,126.3,115.6,107.0,99.6,93.1,87.1,81.7,76.6,72.4,68.9,66.1,63.7,61.6,59.8,58.3,57.0,55.8,54.8,54.0,53.3,52.6,52.2,51.8,51.5,51.3,51.2,51.2,51.2,51.3,51.5,51.9,52.3,52.9,53.6,54.3,55.2,56.1,57.1,58.3,59.4,60.6,61.7,62.9,64.0,65.1,66.2,67.1,67.9,68.7,69.3,69.9,70.3,70.5,70.6,70.5,70.3,70.0,69.6,69.1,68.5,67.9,67.2,66.6,65.8,65.1,64.4,63.7,63.1,62.5,61.9,61.4,61.0,60.6,60.4,60.3,60.2,60.2,60.3,60.5,60.7,61.2,61.8,62.6,63.6,64.8,66.1,67.6,69.2,70.9,72.9,75.0,77.4,80.0,82.9,86.2,90.3,95.7,101.9,109.3,117.4,127.2,138.9,154.6,189.8],"right":[211.5,240.7,257.8,270.2,280.4,289.2,296.4,303.0,308.7,313.6,318.4,322.6,326.2,329.7,332.6,335.4,337.9,340.1,342.3,344.2,345.9,347.5,349.0,350.4,351.6,352.8,353.8,354.8,355.6,356.4,357.1,357.7,358.3,358.8,359.2,359.6,359.9,360.1,360.3,360.5,360.6,360.7,360.7,360.7,360.7,360.6,360.5,360.3,360.2,360.0,359.8,359.6,359.3,359.1,358.8,358.4,358.1,357.8,357.4,357.0,356.5,356.1,355.6,355.1,354.5,354.0,353.4,352.7,352.1,351.4,350.6,349.9,349.1,348.2,347.3,346.3,345.3,344.1,342.9,341.5,340.1,338.6,336.8,335.0,333.0,331.0,328.8,326.5,323.9,321.2,318.3,315.1,311.7,308.2,304.2,299.8,295.2,290.0,284.3,277.7,270.0,261.1,249.8,234.0,199.1]},"bbox":[17.72,17.72,403.53,479.81],"headphones":{"back":"<g transform=\"matrix(0.938264,0.01673,0.001615,0.830039,1.798989,-3.300647)\"><g transform=\"translate(68.4375,87.65625)\"><ellipse fill=\"#868686\" transform=\"rotate(171.35076)\" cx=\"-268.57083\" cy=\"-95.922318\" rx=\"45.139595\" ry=\"67.455795\"/><ellipse fill=\"#494949\" transform=\"rotate(171.35076)\" cx=\"-256.75732\" cy=\"-96.347794\" rx=\"49.972958\" ry=\"74.678688\"/><ellipse fill=\"#000000\" transform=\"rotate(171.35076)\" cx=\"-240.80928\" cy=\"-96.238373\" rx=\"45.130535\" ry=\"67.442261\"/></g></g>","backBox":[260.28,60.45,371.83,183.75],"front":"<g transform=\"matrix(0.938264,0.01673,0.001615,0.830039,1.798989,-3.300647)\"><ellipse fill=\"#000000\" transform=\"rotate(-5.616069)\" cx=\"36.820839\" cy=\"204.64828\" rx=\"45.130535\" ry=\"67.442261\"/><ellipse fill=\"#494949\" transform=\"rotate(-5.616069)\" cx=\"15.692075\" cy=\"205.67239\" rx=\"49.972958\" ry=\"74.678688\"/><ellipse fill=\"#868686\" transform=\"rotate(-5.616069)\" cx=\"9.0593309\" cy=\"204.96434\" rx=\"45.139595\" ry=\"67.455795\"/><path fill=\"#494949\" d=\"M 28.008048,131.16117 C 56.796203,-85.176766 319.1728,-47.115582 350.84651,84.094374 L 326.82244,74.516413 C 243.30024,-66.762464 64.563946,1.5314752 53.386146,141.89268 Z\"/><ellipse fill=\"#b4b4b4\" transform=\"rotate(-5.616069)\" cx=\"-1.1460236\" cy=\"203.58041\" rx=\"32.354698\" ry=\"48.350281\"/><path fill=\"#868686\" d=\"m 105.73456,20.119867 c 22.53903,-16.904272 55.91387,-33.171962 85.34999,-35.134369 34.80292,-2.320194 60.49078,4.971845 88.00165,18.230097 20.0412,9.658408 52.83885,41.666413 66.21084,77.293087 C 337.68962,71.953436 316.31539,22.073245 274.44582,4.5414202 242.6346,-8.778727 213.95504,-17.00324 181.47232,-11.037026 148.98961,-5.0708126 105.73456,20.119867 105.73456,20.119867 Z\"/><path fill=\"#868686\" d=\"m 48.28125,152.83454 c 15,-6.21094 17.929687,-5.39062 17.929687,-5.39062 3.094492,3.23481 5.698896,6.67965 7.251408,10.5753 0,0 -19.438908,1.26063 -19.556095,2.08095 -0.117188,0.82031 -5.625,-7.26563 -5.625,-7.26563 z\"/><path fill=\"#b4b4b4\" d=\"m 35.631553,163.80618 c 8.94932,-9.28078 18.395825,-13.25826 18.395825,-13.25826 l 7.12631,8.61787 -21.54466,10.93805 z\"/></g>","frontBox":[-13.2,-18.99,331.12,227.73]}};
+if (typeof module !== 'undefined') module.exports = GOPHER_BASE;
+</script>
+<script>
+/* Gopher generator engine.
+ *
+ * Builds a layered SVG of the Go gopher holding a prop. Pure string work, no DOM, so the same file runs
+ * in a page and in Node. The base gopher comes from GOPHER_BASE (see base-data.js); props register
+ * themselves with GopherGen.addProp (see props.js).
+ */
+(function (root) {
+  'use strict';
+
+  var BASE = root.GOPHER_BASE || (typeof require !== 'undefined' ? require('./base-data.js') : null);
+  var MARGIN = 17.72;                // canvas margin used by the base drawing
+  var PROP_SHADOW = [-4, 6];         // offset of the prop's cast shadow on the belly
+  var HAND_SHADOW = [-2.6, 3.4];     // offset of the shadow under a hand
+
+  // ---------------------------------------------------------------- numbers, colours
+  function n(x) {
+    var s = (Math.round(x * 100) / 100).toString();
+    return s === '-0' ? '0' : s;
+  }
+  function nums() {
+    return Array.prototype.map.call(arguments, n).join(' ');
+  }
+  function clamp(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+
+  function isHex(c) { return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); }
+  function rgb(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  function hex(v) {
+    return '#' + v.map(function (x) { return ('0' + clamp(Math.round(x), 0, 255).toString(16)).slice(-2); }).join('');
+  }
+  /** blend colour a towards colour b by t (0..1) */
+  function mix(a, b, t) {
+    var A = rgb(a), B = rgb(b);
+    return hex([A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t, A[2] + (B[2] - A[2]) * t]);
+  }
+  function darken(c, t) { return mix(c, '#000000', t); }
+  function lighten(c, t) { return mix(c, '#ffffff', t); }
+  /** the outline that goes with a fill: a much darker shade of the same hue, as in the base drawings */
+  function inkOf(c) { return mix(darken(c, 0.6), '#394655', 0.12); }
+  function luma(c) { var v = rgb(c); return (0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]) / 255; }
+
+  // ---------------------------------------------------------------- matrices
+  var IDENT = [1, 0, 0, 1, 0, 0];
+  function mul(a, b) {       // a after b
+    return [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1],
+            a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3],
+            a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
+  }
+  function apply(m, p) { return [m[0] * p[0] + m[2] * p[1] + m[4], m[1] * p[0] + m[3] * p[1] + m[5]]; }
+  function translate(x, y) { return [1, 0, 0, 1, x, y]; }
+  function rotate(deg) {
+    var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return [c, s, -s, c, 0, 0];
+  }
+  function scale(sx, sy) { return [sx, 0, 0, sy === undefined ? sx : sy, 0, 0]; }
+  function skewX(deg) { return [1, 0, Math.tan(deg * Math.PI / 180), 1, 0, 0]; }
+  function matStr(m) {
+    return 'matrix(' + m.map(function (v) { return (Math.round(v * 1e5) / 1e5).toString(); }).join(',') + ')';
+  }
+  function parseTransform(s) {
+    var m = IDENT, re = /(\w+)\s*\(([^)]*)\)/g, t;
+    while ((t = re.exec(s || ''))) {
+      var v = t[2].split(/[\s,]+/).filter(Boolean).map(Number), k;
+      if (t[1] === 'matrix') k = v;
+      else if (t[1] === 'translate') k = translate(v[0], v[1] || 0);
+      else if (t[1] === 'scale') k = scale(v[0], v.length > 1 ? v[1] : v[0]);
+      else if (t[1] === 'rotate') {
+        k = rotate(v[0]);
+        if (v.length === 3) k = mul(mul(translate(v[1], v[2]), k), translate(-v[1], -v[2]));
+      } else if (t[1] === 'skewX') k = skewX(v[0]);
+      else throw new Error('unsupported transform ' + t[1]);
+      m = mul(m, k);
+    }
+    return m;
+  }
+
+  // ---------------------------------------------------------------- path sampling (for bounding boxes)
+  var TOK = /([MmLlHhVvCcSsQqTtAaZz])|(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
+  function arcPoints(p0, rx, ry, rotDeg, large, sweep, p1, steps) {
+    // SVG endpoint arc -> points (implementation notes F.6.5 of the SVG spec)
+    if (!rx || !ry) return [p1];
+    var phi = rotDeg * Math.PI / 180, c = Math.cos(phi), s = Math.sin(phi);
+    var dx = (p0[0] - p1[0]) / 2, dy = (p0[1] - p1[1]) / 2;
+    var x1 = c * dx + s * dy, y1 = -s * dx + c * dy;
+    rx = Math.abs(rx); ry = Math.abs(ry);
+    var lam = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
+    if (lam > 1) { rx *= Math.sqrt(lam); ry *= Math.sqrt(lam); }
+    var num = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1;
+    var den = rx * rx * y1 * y1 + ry * ry * x1 * x1;
+    var co = Math.sqrt(Math.max(0, num / den)) * (large === sweep ? -1 : 1);
+    var cx1 = co * rx * y1 / ry, cy1 = -co * ry * x1 / rx;
+    var cx = c * cx1 - s * cy1 + (p0[0] + p1[0]) / 2, cy = s * cx1 + c * cy1 + (p0[1] + p1[1]) / 2;
+    var ang = function (ux, uy, vx, vy) {
+      var a = Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
+      return a;
+    };
+    var th1 = ang(1, 0, (x1 - cx1) / rx, (y1 - cy1) / ry);
+    var dth = ang((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry);
+    if (!sweep && dth > 0) dth -= 2 * Math.PI;
+    if (sweep && dth < 0) dth += 2 * Math.PI;
+    var out = [];
+    for (var i = 1; i <= steps; i++) {
+      var t = th1 + dth * i / steps;
+      out.push([cx + rx * Math.cos(t) * c - ry * Math.sin(t) * s, cy + rx * Math.cos(t) * s + ry * Math.sin(t) * c]);
+    }
+    return out;
+  }
+  /** points along a path, in the path's own coordinates */
+  function samplePath(d, steps) {
+    steps = steps || 10;
+    var toks = [], t;
+    TOK.lastIndex = 0;
+    while ((t = TOK.exec(d))) toks.push(t[1] ? t[1] : parseFloat(t[2]));
+    var i = 0, cmd = null, cur = [0, 0], start = [0, 0], lastC = null, lastQ = null, out = [];
+    function num() { return toks[i++]; }
+    function cubic(p0, p1, p2, p3) {
+      for (var k = 1; k <= steps; k++) {
+        var u = k / steps, m = 1 - u;
+        out.push([m * m * m * p0[0] + 3 * m * m * u * p1[0] + 3 * m * u * u * p2[0] + u * u * u * p3[0],
+                  m * m * m * p0[1] + 3 * m * m * u * p1[1] + 3 * m * u * u * p2[1] + u * u * u * p3[1]]);
+      }
+    }
+    while (i < toks.length) {
+      if (typeof toks[i] === 'string') {
+        cmd = toks[i++];
+        if (cmd === 'Z' || cmd === 'z') { cur = start; out.push(cur); lastC = lastQ = null; continue; }
+      }
+      var rel = cmd === cmd.toLowerCase(), c = cmd.toUpperCase(), ox = rel ? cur[0] : 0, oy = rel ? cur[1] : 0, p, a, b, q;
+      if (c === 'M') {
+        cur = start = [num() + ox, num() + oy]; out.push(cur); cmd = rel ? 'l' : 'L'; lastC = lastQ = null;
+      } else if (c === 'L') {
+        cur = [num() + ox, num() + oy]; out.push(cur); lastC = lastQ = null;
+      } else if (c === 'H') {
+        cur = [num() + ox, cur[1]]; out.push(cur); lastC = lastQ = null;
+      } else if (c === 'V') {
+        cur = [cur[0], num() + oy]; out.push(cur); lastC = lastQ = null;
+      } else if (c === 'C') {
+        a = [num() + ox, num() + oy]; b = [num() + ox, num() + oy]; p = [num() + ox, num() + oy];
+        cubic(cur, a, b, p); lastC = b; lastQ = null; cur = p;
+      } else if (c === 'S') {
+        a = lastC ? [2 * cur[0] - lastC[0], 2 * cur[1] - lastC[1]] : cur;
+        b = [num() + ox, num() + oy]; p = [num() + ox, num() + oy];
+        cubic(cur, a, b, p); lastC = b; lastQ = null; cur = p;
+      } else if (c === 'Q' || c === 'T') {
+        q = c === 'Q' ? [num() + ox, num() + oy] : (lastQ ? [2 * cur[0] - lastQ[0], 2 * cur[1] - lastQ[1]] : cur);
+        p = [num() + ox, num() + oy];
+        cubic(cur, [cur[0] + 2 * (q[0] - cur[0]) / 3, cur[1] + 2 * (q[1] - cur[1]) / 3],
+              [p[0] + 2 * (q[0] - p[0]) / 3, p[1] + 2 * (q[1] - p[1]) / 3], p);
+        lastQ = q; lastC = null; cur = p;
+      } else if (c === 'A') {
+        var rx = num(), ry = num(), rot = num(), large = num(), sweep = num();
+        p = [num() + ox, num() + oy];
+        out.push.apply(out, arcPoints(cur, rx, ry, rot, !!large, !!sweep, p, steps * 2));
+        cur = p; lastC = lastQ = null;
+      } else {
+        throw new Error('unsupported path command ' + cmd);
+      }
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- a tiny SVG tree
+  /** element node; `style` may be an object. Extra flags: noBBox (leave out of the canvas fit) */
+  function el(tag, attrs, kids) {
+    return { tag: tag, attrs: attrs || {}, kids: kids ? [].concat(kids).filter(Boolean) : [] };
+  }
+  function g(attrs, kids) { return el('g', attrs, kids); }
+  function path(d, style, attrs) { return el('path', Object.assign({ d: d, style: style }, attrs || {})); }
+  function circle(cx, cy, r, style, attrs) {
+    return el('circle', Object.assign({ cx: n(cx), cy: n(cy), r: n(r), style: style }, attrs || {}));
+  }
+  function ellipse(cx, cy, rx, ry, style, attrs) {
+    return el('ellipse', Object.assign({ cx: n(cx), cy: n(cy), rx: n(rx), ry: n(ry), style: style }, attrs || {}));
+  }
+  function rect(x, y, w, h, r, style, attrs) {
+    var a = { x: n(x), y: n(y), width: n(w), height: n(h), style: style };
+    if (r) a.rx = n(r);
+    return el('rect', Object.assign(a, attrs || {}));
+  }
+  function line(x1, y1, x2, y2, style, attrs) {
+    return path('M ' + nums(x1, y1) + ' L ' + nums(x2, y2), style, attrs);
+  }
+  function raw(markup) { return { raw: markup }; }
+
+  function styleStr(s) {
+    if (typeof s === 'string') return s;
+    return Object.keys(s).filter(function (k) { return s[k] !== undefined && s[k] !== null; }).map(function (k) {
+      return k + ':' + (typeof s[k] === 'number' ? n(s[k]) : s[k]);
+    }).join(';');
+  }
+  function esc(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); }
+
+  var FLAGS = { noBBox: 1, text: 1 };
+  function serialise(node, depth, out) {
+    var pad = new Array(depth + 1).join('  ');
+    if (node.raw !== undefined) { out.push(pad + node.raw); return; }
+    var a = node.attrs, s = '<' + node.tag;
+    if (a.id) s += ' id="' + esc(a.id) + '"';
+    Object.keys(a).forEach(function (k) {
+      if (k === 'id' || FLAGS[k] || a[k] === undefined || a[k] === null) return;
+      s += ' ' + k + '="' + esc(k === 'style' ? styleStr(a[k]) : a[k]) + '"';
+    });
+    if (a.text !== undefined) { out.push(pad + s + '>' + esc(a.text) + '</' + node.tag + '>'); return; }
+    if (!node.kids.length) { out.push(pad + s + '/>'); return; }
+    out.push(pad + s + '>');
+    node.kids.forEach(function (k) { serialise(k, depth + 1, out); });
+    out.push(pad + '</' + node.tag + '>');
+  }
+
+  // ---------------------------------------------------------------- bounding boxes
+  function Box() { this.x0 = Infinity; this.y0 = Infinity; this.x1 = -Infinity; this.y1 = -Infinity; }
+  Box.prototype.add = function (p, pad) {
+    pad = pad || 0;
+    if (p[0] - pad < this.x0) this.x0 = p[0] - pad;
+    if (p[1] - pad < this.y0) this.y0 = p[1] - pad;
+    if (p[0] + pad > this.x1) this.x1 = p[0] + pad;
+    if (p[1] + pad > this.y1) this.y1 = p[1] + pad;
+  };
+  function styleObj(s) {
+    if (!s) return {};
+    if (typeof s !== 'string') return s;
+    var o = {};
+    s.split(';').forEach(function (kv) { var i = kv.indexOf(':'); if (i > 0) o[kv.slice(0, i).trim()] = kv.slice(i + 1).trim(); });
+    return o;
+  }
+  function measure(node, m, inh, box) {
+    if (node.raw !== undefined || node.attrs.noBBox) return;
+    var a = node.attrs, st = styleObj(a.style);
+    if (st.display === 'none') return;
+    if (a.transform) m = mul(m, parseTransform(a.transform));
+    var stroke = st.stroke !== undefined ? st.stroke : inh.stroke;
+    var sw = st['stroke-width'] !== undefined ? parseFloat(st['stroke-width']) : inh.sw;
+    if (node.tag === 'g') {
+      node.kids.forEach(function (k) { measure(k, m, { stroke: stroke, sw: sw }, box); });
+      return;
+    }
+    var pad = stroke && stroke !== 'none' ? (sw || 1) / 2 * Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) : 0;
+    var pts = [], i, t;
+    if (node.tag === 'path') pts = samplePath(a.d);
+    else if (node.tag === 'circle' || node.tag === 'ellipse') {
+      var rx = parseFloat(a.r !== undefined ? a.r : a.rx), ry = parseFloat(a.r !== undefined ? a.r : a.ry);
+      for (i = 0; i < 24; i++) { t = i / 12 * Math.PI; pts.push([parseFloat(a.cx) + rx * Math.cos(t), parseFloat(a.cy) + ry * Math.sin(t)]); }
+    } else if (node.tag === 'rect') {
+      var x = parseFloat(a.x), y = parseFloat(a.y), w = parseFloat(a.width), h = parseFloat(a.height);
+      pts = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+    }
+    pts.forEach(function (p) { box.add(apply(m, p), pad); });
+  }
+
+  // ---------------------------------------------------------------- hands
+  /** matrix that lays a paddle from `base` to `tip` (world coordinates) with the given fill width */
+  function poseMatrix(which, pose) {
+    var fr = BASE.paddles[which].frame, len = fr.bx - fr.tx;
+    var dx = pose.tip[0] - pose.base[0], dy = pose.tip[1] - pose.base[1], L = Math.hypot(dx, dy);
+    var e1 = [dx / len, dy / len];
+    var nx = -dy / L, ny = dx / L;
+    if (pose.flip) { nx = -nx; ny = -ny; }
+    var k = (pose.width || 19) / fr.w;
+    var a = -e1[0], b = -e1[1], c = nx * k, d = ny * k;
+    return [a, b, c, d, pose.base[0] - a * fr.bx - c * fr.by, pose.base[1] - b * fr.bx - d * fr.by];
+  }
+  function handGroup(which, m, id) {
+    var p = BASE.paddles[which];
+    return g({ id: id, transform: matStr(m) }, [
+      path(p.fill, { fill: '#e1d6b9' }), path(p.outline, { fill: '#394655' })]);
+  }
+  function handShadow(which, m, id) {
+    var p = BASE.paddles[which];
+    var ms = m.slice(); ms[4] += HAND_SHADOW[0]; ms[5] += HAND_SHADOW[1];
+    return g({ id: id, transform: matStr(ms) }, [path(p.fill, null), path(p.outline, null)]);
+  }
+
+  /** x of the torso's left or right edge at height y (fill edge, inside the outline) */
+  function edgeX(side, y) {
+    var e = BASE.edge, ys = e.y, v = e[side];
+    if (y <= ys[0]) return v[0];
+    if (y >= ys[ys.length - 1]) return v[v.length - 1];
+    var i = Math.floor((y - ys[0]) / (ys[1] - ys[0])), t = (y - ys[i]) / (ys[i + 1] - ys[i]);
+    return v[i] + (v[i + 1] - v[i]) * t;
+  }
+
+  // ---------------------------------------------------------------- eyes
+  function centroid(P) {
+    var x = 0, y = 0;
+    P.forEach(function (p) { x += p[0]; y += p[1]; });
+    return [x / P.length, y / P.length];
+  }
+  /** distance from p to the polygon's edge, negative when p lies outside */
+  function clearance(P, p) {
+    var inside = false, best = Infinity;
+    for (var i = 0, j = P.length - 1; i < P.length; j = i++) {
+      var a = P[j], b = P[i];
+      if ((b[1] > p[1]) !== (a[1] > p[1]) && p[0] < (a[0] - b[0]) * (p[1] - b[1]) / (a[1] - b[1]) + b[0]) inside = !inside;
+      var dx = b[0] - a[0], dy = b[1] - a[1], t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1);
+      t = clamp(t, 0, 1);
+      best = Math.min(best, Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy));
+    }
+    return inside ? best : -best;
+  }
+  /**
+   * where a pupil sits when the gopher looks at `target` (world point), or its drawn position when target is null.
+   * The pupil starts from a point between the eye's middle and its drawn position (the 3/4 view keeps the far
+   * pupil towards the outer edge, as the source drawings do) and moves towards the target, staying inside the white.
+   */
+  function aimPupil(eye, target, amount) {
+    var p0 = [eye.pupil[0], eye.pupil[1]], r = eye.pupil[2];
+    if (!target) return p0;
+    var C = centroid(eye.white), A = [C[0] + 0.6 * (p0[0] - C[0]), C[1] + 0.6 * (p0[1] - C[1])];
+    var dx = target[0] - A[0], dy = target[1] - A[1], L = Math.hypot(dx, dy) || 1, u = [dx / L, dy / L];
+    var need = r + 2, lo = 0, hi = 120;
+    if (clearance(eye.white, A) < need) return p0;
+    for (var i = 0; i < 24; i++) {
+      var mid = (lo + hi) / 2;
+      if (clearance(eye.white, [A[0] + u[0] * mid, A[1] + u[1] * mid]) >= need) lo = mid; else hi = mid;
+    }
+    var t = lo * (amount === undefined ? 0.85 : amount);
+    return [A[0] + u[0] * t, A[1] + u[1] * t];
+  }
+  /**
+   * eyelids, as in the source's worried gopher (vector/science/mistake.svg): the top of each eye is cut off along a
+   * lid line, which becomes the eye's new top outline. Above the line the eye is simply not drawn, so the head
+   * and its outline show through, including where the far eye bulges past the head.
+   * Returns the clip that keeps the eyes below their lids, and the lid lines.
+   */
+  var LIDS = { focused: { outer: 0.3, inner: 0.4 }, dreamy: { outer: 0.53, inner: 0.47 } };
+  function eyelids(mood, defs) {
+    var lid = LIDS[mood];
+    if (!lid) return null;
+    var below = [], lines = [];
+    BASE.eyes.forEach(function (eye, i) {
+      var xs = eye.white.map(function (p) { return p[0]; }), ys = eye.white.map(function (p) { return p[1]; });
+      var x0 = Math.min.apply(null, xs) - 20, x1 = Math.max.apply(null, xs) + 20, y0 = Math.min.apply(null, ys), h = Math.max.apply(null, ys) - y0;
+      // the inner corner is the one towards the snout: right for the near eye, left for the far eye
+      var yl = y0 + h * (i === 0 ? lid.outer : lid.inner), yr = y0 + h * (i === 0 ? lid.inner : lid.outer);
+      below.push(el('path', { d: 'M ' + nums(x0, yl) + ' L ' + nums(x1, yr) + ' L ' + nums(x1, y0 + h + 40) + ' L ' + nums(x0, y0 + h + 40) + ' Z' }));
+      defs.push(el('clipPath', { id: 'clip-eye-' + eye.name }, [el('path', { d: eye.outline.d, transform: eye.outline.m })]));
+      lines.push(g({ id: 'eyelid-' + eye.name, 'clip-path': 'url(#clip-eye-' + eye.name + ')' }, [
+        path('M ' + nums(x0, yl) + ' L ' + nums(x1, yr), { fill: 'none', stroke: '#394655', 'stroke-width': n(eye.ring * 1.6), 'stroke-linecap': 'round' })]));
+    });
+    defs.push(el('clipPath', { id: 'clip-below-lids' }, below));
+    return { clip: 'url(#clip-below-lids)', lines: lines };
+  }
+  function pupils(target) {
+    return BASE.eyes.map(function (eye) {
+      var p = aimPupil(eye, target), r = eye.pupil[2], l = eye.light;
+      return g({ id: 'pupil-' + eye.name }, [
+        circle(p[0], p[1], r, { fill: BASE.pupilFill }),
+        circle(p[0] + l[0], p[1] + l[1], l[2], { fill: '#ffffff' })]);
+    });
+  }
+
+  // ---------------------------------------------------------------- props registry
+  var props = [], byId = {};
+  /**
+   * def: { id, name, group, article, controls: [...], build(o, api) }
+   * build returns { prop: [nodes], back: [nodes], top: [nodes], silhouette: [shape nodes], defs: [nodes],
+   *                 hands: { near: pose | 'rest', far: pose | 'rest' } }
+   * A pose is { base: [x, y], tip: [x, y], width, flip }. 'rest' keeps the base drawing's pose: the near hand
+   * on the belly, the far hand peeking out from behind the body.
+   */
+  var FACE = [
+    { key: 'look', label: 'Eyes', type: 'choice', def: 'prop', choices: [{ value: 'prop', label: 'On the prop' }, { value: 'you', label: 'At you' }] },
+    { key: 'mood', label: 'Eyelids', type: 'choice', def: 'open', choices: [{ value: 'open', label: 'Open' }, { value: 'focused', label: 'Focused' }, { value: 'dreamy', label: 'Dreamy' }] }];
+  function addProp(def) {
+    var face = FACE.map(function (c) { return Object.assign({}, c, { def: (def.face && def.face[c.key]) || c.def }); });
+    def.controls = def.controls.concat(face);
+    // a prop with an id that is already taken replaces the earlier one, in its place
+    if (byId[def.id]) props.splice(props.indexOf(byId[def.id]), 1, def); else props.push(def);
+    byId[def.id] = def;
+  }
+  function removeProp(id) {
+    if (!byId[id]) return;
+    props.splice(props.indexOf(byId[id]), 1);
+    delete byId[id];
+  }
+
+  function defaults(id) {
+    var o = {};
+    byId[id].controls.forEach(function (c) { o[c.key] = c.def; });
+    return o;
+  }
+  /** keep only known keys, coerce and clamp every value: options may come from a link or saved state */
+  function sanitise(id, opts) {
+    var o = defaults(id);
+    opts = opts || {};
+    byId[id].controls.forEach(function (c) {
+      var v = opts[c.key];
+      if (v === undefined || v === null) return;
+      if (c.type === 'range') { v = Number(v); if (isFinite(v)) o[c.key] = clamp(v, c.min, c.max); }
+      else if (c.type === 'colour') { if (isHex(v)) o[c.key] = v.toLowerCase(); }
+      else if (c.type === 'toggle') o[c.key] = !!v;
+      else if (c.type === 'choice') { if (c.choices.some(function (ch) { return ch.value === v; })) o[c.key] = v; }
+    });
+    return o;
+  }
+
+  // ---------------------------------------------------------------- compose
+  function layer(id, label, extra, kids) {
+    return g(Object.assign({ id: id, 'inkscape:groupmode': 'layer', 'inkscape:label': label }, extra || {}), kids);
+  }
+  function blacken(node, offset) {
+    // copy of a silhouette shape for use as a shadow: black fill and stroke, same geometry
+    var a = Object.assign({}, node.attrs), st = styleObj(a.style);
+    a.style = { fill: '#000000', stroke: st['stroke-width'] ? '#000000' : undefined, 'stroke-width': st['stroke-width'], 'stroke-linejoin': st['stroke-width'] ? 'round' : undefined };
+    delete a.id;
+    return el(node.tag, a);
+  }
+  function bare(node) {
+    var a = Object.assign({}, node.attrs);
+    delete a.style; delete a.id;
+    return el(node.tag, a);
+  }
+
+  function build(id, opts) {
+    var def = byId[id];
+    if (!def) throw new Error('unknown prop ' + id);
+    var o = sanitise(id, opts);
+    var res = def.build(o, api);
+    var T = BASE.layerTransform, L = BASE.layers;
+    var hands = res.hands || {};
+    var near = hands.near || 'rest', far = hands.far || 'rest';
+    var nearM = near === 'rest' ? BASE.paddles.near.rest : poseMatrix('near', near);
+    var farBehind = far === 'rest';
+    var farM = farBehind ? BASE.paddles.far.rest : poseMatrix('far', far);
+    var sil = res.silhouette || [];
+
+    var defs = [el('clipPath', { id: 'clip-torso' }, [el('path', { d: BASE.torsoClip.d, transform: BASE.torsoClip.transform })])];
+    defs.push(el('clipPath', { id: 'clip-surfaces' },
+      [el('path', { d: BASE.torsoClip.d, transform: BASE.torsoClip.transform })].concat(sil.map(bare))));
+    (res.defs || []).forEach(function (d) { defs.push(d); });
+
+    var look = o.look === 'you' ? null : (res.look || null);
+    var lids = eyelids(o.mood, defs);
+    var phones = !!res.headphones;
+    var nearG = handGroup('near', nearM, 'gopher-hand-near');
+    var farG = handGroup('far', farM, 'gopher-hand-far');
+    var layers = [];
+    if (phones) layers.push(layer('layer-headphones-back', 'headphones-back', null, [raw(BASE.headphones.back)]));
+    if (res.back && res.back.length) layers.push(layer('layer-prop-back', def.id + '-back', null, res.back));
+    // the far hand at rest sits behind everything in the body layer; un-translate it there
+    var bodyKids = [];
+    if (farBehind) {
+      bodyKids.push(g({ transform: 'translate(' + BASE.layerT[0] + ',' + BASE.layerT[1] + ')' }, [farG]));
+    }
+    bodyKids.push(raw(L.body));
+    layers.push(layer('layer-gopher-body', 'gopher-body', { transform: T.body }, bodyKids));
+    layers.push(layer('layer-gopher-shadow', 'gopher-shadow', { transform: T.shadow, style: { opacity: BASE.layerOpacity.shadow } }, [raw(L.shadow)]));
+    if (sil.length) {
+      layers.push(layer('layer-prop-shadow', def.id + '-shadow', { style: { opacity: 0.07 }, 'clip-path': 'url(#clip-torso)' }, [
+        g({ transform: 'translate(' + nums(PROP_SHADOW[0], PROP_SHADOW[1]).replace(' ', ',') + ')' }, sil.map(blacken))]));
+    }
+    var eyes = [g({ transform: T.face }, [raw(L.face)])].concat(pupils(look));
+    layers.push(layer('layer-gopher-face', 'gopher-face', null, lids ? [g({ 'clip-path': lids.clip }, eyes)] : eyes));
+    var eyeShadow = [g({ transform: T.eyeShadow || undefined }, [raw(L.eyeShadow)])];
+    layers.push(layer('layer-gopher-eye-shadow', 'gopher-eye-shadow', { style: { opacity: BASE.layerOpacity.eyeShadow } },
+      lids ? [g({ 'clip-path': lids.clip }, eyeShadow)] : eyeShadow));
+    if (lids) layers.push(layer('layer-gopher-eyelids', 'gopher-eyelids', null, lids.lines));
+    layers.push(layer('layer-gopher-mouth', 'gopher-mouth', { transform: T.mouth }, [raw(L.mouth)]));
+    layers.push(layer('layer-prop', def.id, null, res.prop || []));
+    var handKids = [];
+    var shadows = [handShadow('near', nearM, 'gopher-hand-near-shadow')];
+    if (!farBehind) shadows.unshift(handShadow('far', farM, 'gopher-hand-far-shadow'));
+    handKids.push(g({ id: 'gopher-hand-shadows', style: { opacity: 0.1, fill: '#000000' }, 'clip-path': 'url(#clip-surfaces)' }, shadows));
+    if (!farBehind) handKids.push(farG);
+    handKids.push(nearG);
+    layers.push(layer('layer-gopher-hands', 'gopher-hands', null, handKids));
+    if (res.top && res.top.length) layers.push(layer('layer-prop-top', def.id + '-top', null, res.top));
+    if (phones) layers.push(layer('layer-headphones', 'headphones', null, [raw(BASE.headphones.front)]));
+
+    // fit the canvas: base drawing, both hands, and everything the prop drew
+    var box = new Box();
+    box.add([BASE.bbox[0], BASE.bbox[1]]); box.add([BASE.bbox[2], BASE.bbox[3]]);
+    if (phones) ['backBox', 'frontBox'].forEach(function (k) { var b = BASE.headphones[k]; box.add([b[0], b[1]]); box.add([b[2], b[3]]); });
+    measure(nearG, IDENT, {}, box);
+    measure(farG, IDENT, {}, box);
+    [res.back, res.prop, res.top].forEach(function (list) {
+      (list || []).forEach(function (nd) { measure(nd, IDENT, {}, box); });
+    });
+    var vb = [box.x0 - MARGIN, box.y0 - MARGIN, box.x1 - box.x0 + 2 * MARGIN, box.y1 - box.y0 + 2 * MARGIN];
+
+    var title = 'Gopher with ' + (def.article || 'a') + ' ' + (def.titleName || def.name.toLowerCase());
+    var svg = el('svg', {
+      xmlns: 'http://www.w3.org/2000/svg', 'xmlns:inkscape': 'http://www.inkscape.org/namespaces/inkscape',
+      viewBox: nums.apply(null, vb), width: n(vb[2]), height: n(vb[3])
+    }, [el('title', { text: title }), el('defs', null, defs)].concat(layers));
+    // the comment delimiters are assembled so this file can sit inside an inline script element
+    var out = ['<' + '!-- ' + title + '. Made with Gopher Prop Shop. Gopher artwork from github.com/egonelbre/gophers',
+               '     (vector/party/music.svg, CC0); the Go gopher was designed by Renee French. --' + '>'];
+    serialise(svg, 0, out);
+    // the same drawing without its root element, for embedding in a larger SVG
+    var inner = [];
+    [el('defs', null, defs)].concat(layers).forEach(function (nd) { serialise(nd, 0, inner); });
+    return { svg: out.join('\n') + '\n', inner: inner.join('\n'), viewBox: vb, title: title, options: o, id: id, layers: layers.length };
+  }
+
+  /** the box that holds every canvas this prop can produce, across the ends of its sliders */
+  function extent(id) {
+    var combos = [{}];
+    byId[id].controls.forEach(function (c) {
+      if (c.type !== 'range' && c.type !== 'toggle') return;
+      var next = [];
+      combos.forEach(function (o) {
+        (c.type === 'range' ? [c.min, c.max] : [false, true]).forEach(function (v) { var p = Object.assign({}, o); p[c.key] = v; next.push(p); });
+      });
+      combos = next;
+    });
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    combos.forEach(function (o) {
+      var vb = build(id, o).viewBox;
+      x0 = Math.min(x0, vb[0]); y0 = Math.min(y0, vb[1]); x1 = Math.max(x1, vb[0] + vb[2]); y1 = Math.max(y1, vb[1] + vb[3]);
+    });
+    return [x0, y0, x1 - x0, y1 - y0];
+  }
+
+  /** a local drawing frame: origin at (cx, cy) in world units, rotated by deg, coordinates scaled by s */
+  function frame(cx, cy, deg, s) {
+    var a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a);
+    return {
+      s: s,
+      tf: 'translate(' + n(cx) + ',' + n(cy) + ')' + (deg ? ' rotate(' + n(deg) + ')' : ''),
+      /** local design point -> world */
+      W: function (x, y) { return [cx + s * (x * c - y * sn), cy + s * (x * sn + y * c)]; },
+      /** scaled numbers for path data */
+      k: function () { return Array.prototype.map.call(arguments, function (v) { return n(v * s); }).join(' '); }
+    };
+  }
+  /** a round bar: dark outline stroke with the colour stroke on top */
+  function tube(d, colour, w, ink, id) {
+    return g(id ? { id: id } : null, [
+      path(d, { fill: 'none', stroke: ink || inkOf(colour), 'stroke-width': w + 2.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+      path(d, { fill: 'none', stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })]);
+  }
+  var ctl = {
+    size: function (lo, hi) { return { key: 'size', label: 'Size', type: 'range', min: lo || 85, max: hi || 115, step: 1, def: 100, unit: '%' }; },
+    tilt: function (def, lo, hi, label) { return { key: 'tilt', label: label || 'Tilt', type: 'range', min: lo, max: hi, step: 1, def: def, unit: '\u00b0' }; },
+    colour: function (label, swatches, key) { return { key: key || 'colour', label: label, type: 'colour', def: swatches[0], swatches: swatches }; },
+    toggle: function (key, label, def) { return { key: key, label: label, type: 'toggle', def: def }; }
+  };
+
+  var api = {
+    BASE: BASE, MARGIN: MARGIN,
+    n: n, nums: nums, clamp: clamp, mix: mix, darken: darken, lighten: lighten, inkOf: inkOf, luma: luma, isHex: isHex,
+    mul: mul, apply: apply, translate: translate, rotate: rotate, scale: scale, skewX: skewX, matStr: matStr,
+    el: el, g: g, path: path, circle: circle, ellipse: ellipse, rect: rect, line: line,
+    edgeX: edgeX, samplePath: samplePath, frame: frame, tube: tube, ctl: ctl, aimPupil: aimPupil,
+    addProp: addProp, removeProp: removeProp, props: props, get: function (id) { return byId[id]; },
+    defaults: defaults, sanitise: sanitise, build: build, extent: extent
+  };
+  root.GopherGen = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+/* Stringed instruments for the gopher generator.
+ *
+ * One builder draws them all from a spec. Everything is laid out in design units along the instrument's
+ * own axis: u runs from the butt of the body towards the headstock, v across (bass strings at negative v).
+ * Fret positions follow equal temperament, so the spacing is the real thing.
+ *
+ * Other prop files can add instruments with GopherGen.strings (the builder and its parts, exposed at the end).
+ */
+(function (root) {
+  'use strict';
+  var A = root.GopherGen || require('./engine.js');
+  var n = A.n, el = A.el, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse, rect = A.rect;
+
+  var WOOD_INK = '#573c28';     // outline of the wooden parts (from the piano in vector/arts/upright.svg)
+  var ROSEWOOD = '#6a4831';
+  var MAHOGANY = '#855a3e';
+  var MAPLE = '#e9c98e';
+  var BONE = '#f2f2ce';
+  var STRING = '#f6f1e7';
+  var METAL = '#c4cbd2';
+  var CHROME = '#d9dee3';
+  var METAL_INK = '#5c6670';
+  var FRET = '#cfc8bb';
+
+  function fretAt(scaleLen, i) { return scaleLen * (1 - Math.pow(2, -i / 12)); }
+  function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+  /** deterministic wobble, so a guitar looks the same every time it is drawn */
+  function wob(i, j) { var x = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return x - Math.floor(x) - 0.5; }
+
+  function stringed(spec, o) {
+    var S = spec.scale * o.size / 100;
+    var th = o.tilt * Math.PI / 180, ct = Math.cos(th), st = Math.sin(th);
+    var C = spec.centre, LB = spec.LB;
+    var P0 = [C[0] - LB / 2 * S * ct, C[1] + LB / 2 * S * st];
+    function P(u, v) { return [P0[0] + (u * ct + v * st) * S, P0[1] + (-u * st + v * ct) * S]; }
+    function k() { return Array.prototype.map.call(arguments, function (x) { return n(x * S); }).join(' '); }
+    function D(segs) { return segs.map(function (s) { return s[0] + (s.length > 1 ? ' ' + k.apply(null, s.slice(1)) : ''); }).join(' '); }
+    var tf = 'translate(' + n(P0[0]) + ',' + n(P0[1]) + ') rotate(' + n(-o.tilt) + ')';
+
+    var body = o.colour, ink = A.inkOf(body);
+    var nk = spec.neck, uNut = nk.uNut, L = nk.scaleLen, uSaddle = uNut - L;
+    var uFbEnd = uNut - fretAt(L, nk.frets) - 2.8;
+    function hw(u) { return nk.hwNut + (nk.hwEnd - nk.hwNut) * (uNut - u) / (uNut - uFbEnd); }
+    var W_BODY = 4.2, W_NECK = 3.2, W_SMALL = 1.6;
+    var sp = spec.strings, ns = sp.nut.length, half = ns / 2;
+    var kids = [], defs = [], i;
+    var bodyD = D(spec.body);
+    var env = { S: S, k: k, D: D, P: P, body: body, ink: ink, uSaddle: uSaddle, uNut: uNut, uFbEnd: uFbEnd, sp: sp, o: o,
+                W_SMALL: W_SMALL, W_BODY: W_BODY, bodyD: bodyD, defs: defs, anchorOf: anchorOf, vAt: vAt };
+    function anchorOf(i) { return sp.anchor - (sp.stagger && i % 2 ? sp.stagger : 0); }
+    function vAt(i, u) { return sp.bridge[i] + (sp.nut[i] - sp.bridge[i]) * (u - uSaddle) / (uNut - uSaddle); }
+
+    // ---- headstock geometry
+    var hd = spec.head, e = uNut + hd.len, h0 = nk.hwNut, h1 = hd.hw;
+    var inline = hd.end === 'inline', taper = hd.end === 'taper';
+    function headHw(u) { return taper ? h1 + (hd.hwTip - h1) * clamp((u - uNut - 10) / (hd.len - 15), 0, 1) : h1; }
+    function postV(u) { return taper ? hd.postV + (hd.postVTip - hd.postV) * (u - uNut) / hd.len : hd.postV; }
+    var headSegs = [['M', uNut - 2, -h0]];
+    if (inline) {
+      headSegs.push(['C', uNut + 3, -h0, uNut + 5, -h1 + 1, uNut + 11, -h1],
+        ['L', e - 7, -h1 - 0.8], ['C', e - 1, -h1 - 1.2, e + 2, -h1 + 4, e + 2, -h1 + 9],
+        ['C', e + 2, -h1 + 17, e - 1, h0 + 2.5, e - 7, h0 + 2.5],
+        ['C', e - 14, h0 + 2.5, e - 20, h0 + 0.6, e - 27, h0 + 0.6], ['L', uNut - 2, h0], ['Z']);
+    } else {
+      headSegs.push(['C', uNut + 3, -h0, uNut + 4.5, -h1 + 1, uNut + 10, -h1 + 0.4]);
+      if (taper) {
+        var ht = hd.hwTip;
+        headSegs.push(['L', e - 5, -ht], ['C', e - 1, -ht, e + 1.6, -ht + 2.5, e + 1.6, -ht + 5],
+          ['L', e + 1.6, ht - 5], ['C', e + 1.6, ht - 2.5, e - 1, ht, e - 5, ht]);
+      } else if (hd.end === 'crown') {
+        headSegs.push(['L', e - 7, -h1 - 1.2],
+          ['C', e - 2.5, -h1 - 1.6, e + 0.6, -h1 + 2, e + 1, -h1 + 5.5],
+          ['C', e + 1.6, -h1 + 9.5, e + 5.6, -4.5, e + 6, 0],
+          ['C', e + 5.6, 4.5, e + 1.6, h1 - 9.5, e + 1, h1 - 5.5],
+          ['C', e + 0.6, h1 - 2, e - 2.5, h1 + 1.6, e - 7, h1 + 1.2]);
+      } else if (hd.end === 'point') {
+        headSegs.push(['L', e - 13, -h1 - 1.4],
+          ['C', e - 7, -h1 - 1.8, e + 0.5, -h1 + 3.5, e + 4.5, -5.5],
+          ['C', e + 6.6, -2.2, e + 6.6, 2.2, e + 4.5, 5.5],
+          ['C', e + 0.5, h1 - 3.5, e - 7, h1 + 1.8, e - 13, h1 + 1.4]);
+      } else {
+        headSegs.push(['L', e - 7, -h1 - 1.2],
+          ['C', e - 2.5, -h1 - 1.6, e + 1, -h1 + 2, e + 1.6, -h1 + 7],
+          ['C', e + 1.96, -h1 + 10, e + 1.96, h1 - 10, e + 1.6, h1 - 7],
+          ['C', e + 1, h1 - 2, e - 2.5, h1 + 1.6, e - 7, h1 + 1.2]);
+      }
+      headSegs.push(['L', uNut + 10, h1 - 0.4], ['C', uNut + 4.5, h1 - 1, uNut + 3, h0, uNut - 2, h0], ['Z']);
+    }
+    var headD = D(headSegs);
+    var postU = hd.posts.map(function (f) { return uNut + f * hd.len; });
+    // string i (0 = lowest) goes to: in-line, the i-th post from the nut; otherwise bass strings to the
+    // bass side, nearest post first, and treble strings to the treble side with the highest nearest the nut
+    var posts = [];
+    for (i = 0; i < ns; i++) {
+      if (inline) posts.push([postU[i], -postV(postU[i])]);
+      else if (i < half) posts.push([postU[i], -postV(postU[i])]);
+      else posts.push([postU[ns - 1 - i], postV(postU[ns - 1 - i])]);
+    }
+
+    // ---- tuners first, so their shafts tuck under the headstock
+    var tun = [];
+    (inline ? [-1] : [-1, 1]).forEach(function (side) {
+      postU.forEach(function (u, j) {
+        var tag = (side < 0 ? 'b' : 't') + (j + 1), w = headHw(u);
+        tun.push(path('M ' + k(u, side * (w - 2)) + ' V ' + k(side * (w + 5)),
+          { fill: 'none', stroke: WOOD_INK, 'stroke-width': 2.4, 'stroke-linecap': 'round' }, { id: 'tuner-shaft-' + tag }));
+        tun.push(ellipse(u * S, side * (w + 5 + hd.tunerRy * 0.63) * S, hd.tunerRx * S, hd.tunerRy * S,
+          { fill: hd.tunerFill || BONE, stroke: hd.tunerFill ? METAL_INK : WOOD_INK, 'stroke-width': W_SMALL }, { id: 'tuner-' + tag }));
+      });
+    });
+    kids.push(g({ id: 'tuners' }, tun));
+    var headFill = hd.fill === 'body' ? body : (hd.fill || MAHOGANY);
+    kids.push(path(headD, { fill: headFill, stroke: hd.fill === 'body' ? ink : WOOD_INK, 'stroke-width': W_NECK, 'stroke-linejoin': 'round' }, { id: 'headstock' }));
+
+    // ---- body: the finish (shaded fill, burst or figure), then the outline on top
+    kids.push(circle(-2.6 * S, (spec.buttV || 0) * S, 3 * S, { fill: METAL, stroke: WOOD_INK, 'stroke-width': W_SMALL }, { id: 'strap-button' }));
+    defs.push(el('clipPath', { id: 'clip-prop-body' }, [el('path', { d: bodyD })]));
+    if (spec.finish) spec.finish(env, kids);
+    else {
+      var lx = 5.5, ly = -6.5;                                 // towards the light, in world units
+      kids.push(path(bodyD, { fill: A.darken(body, 0.1) }, { id: 'body-shade' }));
+      kids.push(g({ 'clip-path': 'url(#clip-prop-body)' }, [
+        path(bodyD, { fill: body }, { id: 'body-lit', transform: 'translate(' + n(lx * ct - ly * st) + ',' + n(lx * st + ly * ct) + ')' })]));
+    }
+    kids.push(path(bodyD, { fill: 'none', stroke: ink, 'stroke-width': W_BODY, 'stroke-linejoin': 'round' }, { id: 'body-outline' }));
+
+    var det = spec.details(env);
+    (det.under || []).forEach(function (x) { kids.push(x); });
+
+    // ---- fretboard, frets, markers, nut
+    var he = hw(uFbEnd);
+    kids.push(path('M ' + k(uNut, -nk.hwNut) + ' L ' + k(uFbEnd + 2, -he) + ' Q ' + k(uFbEnd, -he, uFbEnd, -he + 2) +
+      ' L ' + k(uFbEnd, he - 2) + ' Q ' + k(uFbEnd, he, uFbEnd + 2, he) + ' L ' + k(uNut, nk.hwNut) + ' Z',
+      { fill: nk.fill || ROSEWOOD, stroke: WOOD_INK, 'stroke-width': W_NECK, 'stroke-linejoin': 'round' }, { id: 'fretboard' }));
+    var frets = [];
+    for (i = 1; i <= nk.frets; i++) {
+      var uf = uNut - fretAt(L, i), hf = hw(uf) - W_NECK / (2 * S) + 0.2;
+      frets.push(path('M ' + k(uf, -hf) + ' V ' + k(hf), null, { id: 'fret-' + i }));
+    }
+    kids.push(g({ id: 'frets', style: { fill: 'none', stroke: nk.fretColour || FRET, 'stroke-width': 1.15 } }, frets));
+    var dots = [];
+    nk.dots.forEach(function (f) {
+      var ud = uNut - (fretAt(L, f) + fretAt(L, f - 1)) / 2, gap = fretAt(L, f) - fretAt(L, f - 1);
+      var r = Math.min(1.9, gap * 0.3);
+      if (nk.double && nk.double.indexOf(f) >= 0) {
+        var dv = hw(ud) * 0.42;
+        dots.push(circle(ud * S, -dv * S, r * 0.9 * S, null), circle(ud * S, dv * S, r * 0.9 * S, null));
+      } else dots.push(circle(ud * S, 0, r * S, null));
+    });
+    kids.push(g({ id: 'fret-markers', style: { fill: nk.dotFill || BONE } }, dots));
+    kids.push(path('M ' + k(uNut, -nk.hwNut + 0.6) + ' V ' + k(nk.hwNut - 0.6),
+      { fill: 'none', stroke: BONE, 'stroke-width': 2.6 }, { id: 'nut' }));
+
+    // ---- strings: a faint dark line under each so they read on a pale body
+    var sh = [], str = [];
+    for (i = 0; i < ns; i++) {
+      sh.push(path('M ' + k(uSaddle + 1.5, vAt(i, uSaddle + 1.5) + 0.9) + ' L ' + k(uFbEnd, vAt(i, uFbEnd) + 0.9),
+        { 'stroke-width': sp.w[i] * 0.9 }, { id: 'string-shadow-' + (ns - i) }));
+      var ua = anchorOf(i);
+      str.push(path('M ' + k(ua, vAt(i, ua)) + ' L ' + k(uNut, sp.nut[i]) + ' L ' + k(posts[i][0], posts[i][1]),
+        { 'stroke-width': sp.w[i] }, { id: 'string-' + (ns - i) }));
+    }
+    kids.push(g({ id: 'string-shadows', style: { fill: 'none', stroke: A.mix(A.darken(body, 0.55), '#23201e', 0.6), 'stroke-opacity': 0.34 } }, sh));
+    kids.push(g({ id: 'strings', style: { fill: 'none', stroke: sp.colour || STRING, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } }, str));
+    (det.over || []).forEach(function (x) { kids.push(x); });
+    if (hd.tree) {      // string tree holding the two highest strings down on an in-line head
+      var tu = uNut + hd.tree, tv = (vAt(ns - 1, uNut) + vAt(ns - 2, uNut)) / 2 - 1.2;
+      kids.push(rect((tu - 1.6) * S, (tv - 2.8) * S, 3.2 * S, 5.6 * S, 1.2 * S, { fill: CHROME, stroke: METAL_INK, 'stroke-width': 0.8 }, { id: 'string-tree' }));
+    }
+    kids.push(g({ id: 'string-posts', style: { fill: METAL, stroke: WOOD_INK, 'stroke-width': 0.9 } },
+      posts.map(function (p) { return circle(p[0] * S, p[1] * S, (hd.postR || 1.95) * S, null); })));
+
+    // ---- silhouette: what casts a shadow on the belly and catches the hands' shadows
+    var neckD = 'M ' + k(uNut, -nk.hwNut) + ' L ' + k(uFbEnd, -he) + ' L ' + k(uFbEnd, he) + ' L ' + k(uNut, nk.hwNut) + ' Z';
+    var sil = [
+      path(bodyD, { 'stroke-width': W_BODY }, { transform: tf }),
+      path(neckD, { 'stroke-width': W_NECK }, { transform: tf }),
+      path(headD, { 'stroke-width': W_NECK }, { transform: tf })];
+
+    // ---- hands
+    // strumming hand: starts on the belly just above the body's upper edge, tip on the strings
+    var su = spec.strum;
+    var nb = P(su.u - 6, -su.edge), nt = P(su.u + 1, -su.vTip);
+    nb = [nb[0] - 12.5 * st, nb[1] - 12.5 * ct];             // 12.5 further out, across the axis
+    var len = Math.hypot(nt[0] - nb[0], nt[1] - nb[1]), maxArm = 56;
+    if (len > maxArm) nt = [nb[0] + (nt[0] - nb[0]) * maxArm / len, nb[1] + (nt[1] - nb[1]) * maxArm / len];
+    // fretting hand: across the neck, its base just inside the gopher's right edge
+    function farPose(u) {
+      var c = P(u, 0);
+      return { base: [c[0] + 28 * st - 1.5 * ct, c[1] + 28 * ct + 1.5 * st],
+               tip: [c[0] - 7 * st + 1 * ct, c[1] - 7 * ct - 1 * st], width: 18.5, flip: true };
+    }
+    var lo = uFbEnd + 30, hi = uNut - 15, f = function (u) { var b = farPose(u).base; return b[0] - (A.edgeX('right', b[1]) - 12); };
+    var ug;
+    if (f(hi) <= 0) ug = hi; else if (f(lo) >= 0) ug = lo;
+    else { for (i = 0; i < 30; i++) { ug = (lo + hi) / 2; if (f(ug) > 0) hi = ug; else lo = ug; } }
+
+    return {
+      prop: [g({ id: spec.id, transform: tf }, kids)], defs: defs, silhouette: sil,
+      hands: { near: { base: nb, tip: nt, width: 19.5 }, far: farPose(ug) },
+      look: farPose(ug).tip
+    };
+  }
+
+  // ---------------------------------------------------------------- shared detail pieces
+  function soundHole(env, u, r, rings, ringColour) {
+    var S = env.S, out = [];
+    rings.forEach(function (rg, j) {
+      out.push(circle(u * S, 0, (r + rg[0]) * S, { fill: 'none', stroke: rg[2] || ringColour || A.mix(env.body, '#5a3312', 0.42), 'stroke-width': rg[1] }, { id: 'rosette-' + (j + 1) }));
+    });
+    out.push(circle(u * S, 0, r * S, { fill: '#2e2018', stroke: WOOD_INK, 'stroke-width': env.W_SMALL }, { id: 'soundhole' }));
+    // the far inner wall of the hole catches a little light
+    var rr = (r - 0.9) * S, a0 = 200 * Math.PI / 180, a1 = 330 * Math.PI / 180, r2 = rr * 1.22;
+    var x0 = u * S + rr * Math.cos(a0), y0 = rr * Math.sin(a0), x1 = u * S + rr * Math.cos(a1), y1 = rr * Math.sin(a1);
+    out.push(path('M ' + A.nums(x0, y0) + ' A ' + A.nums(rr, rr) + ' 0 0 1 ' + A.nums(x1, y1) + ' A ' + A.nums(r2, r2) + ' 0 0 0 ' + A.nums(x0, y0) + ' Z',
+      { fill: A.mix(env.body, '#3d2a1c', 0.55) }, { id: 'soundhole-wall' }));
+    return out;
+  }
+  function pins(env, r, fill) {
+    var S = env.S, sp = env.sp;
+    return g({ id: 'bridge-pins', style: { fill: fill || BONE, stroke: WOOD_INK, 'stroke-width': 0.6 } },
+      sp.bridge.map(function (v, i) { return circle(env.anchorOf(i) * S, v * S, r * S, null); }));
+  }
+  function saddleLine(env, extra) {
+    var sp = env.sp, k = env.k;
+    return path('M ' + k(env.uSaddle, sp.bridge[0] - extra) + ' V ' + k(sp.bridge[sp.bridge.length - 1] + extra),
+      { fill: 'none', stroke: BONE, 'stroke-width': 2, 'stroke-linecap': 'round' }, { id: 'saddle' });
+  }
+  function beltBridge(env, fill, bw, b0, b1) {
+    var k = env.k;
+    return path('M ' + k(b0 + 2.5, -bw) + ' C ' + k(b0 + 6, -bw, b1 - 1.5, -bw + 7, b1, -bw + 12) + ' L ' + k(b1, bw - 12) +
+      ' C ' + k(b1 - 1.5, bw - 7, b0 + 6, bw, b0 + 2.5, bw) + ' C ' + k(b0 + 0.5, bw, b0, bw - 1.5, b0, bw - 3.5) + ' L ' + k(b0, -bw + 3.5) +
+      ' C ' + k(b0, -bw + 1.5, b0 + 0.5, -bw, b0 + 2.5, -bw) + ' Z',
+      { fill: fill, stroke: WOOD_INK, 'stroke-width': env.W_SMALL, 'stroke-linejoin': 'round' }, { id: 'bridge' });
+  }
+  function pickup(env, id, u, len, hh, cover) {
+    var S = env.S, sp = env.sp, kids = [];
+    kids.push(rect((u - len / 2) * S, -hh * S, len * S, 2 * hh * S, 2.4 * S, { fill: cover, stroke: A.inkOf(cover), 'stroke-width': 1.4 }));
+    var cols = len > 9 ? [-len * 0.22, len * 0.22] : [0];
+    cols.forEach(function (du) {
+      sp.bridge.forEach(function (v, i) { kids.push(circle((u + du) * S, env.vAt(i, u) * S, 1.15 * S, { fill: METAL })); });
+    });
+    return g({ id: id }, kids);
+  }
+  function humbucker(env, id, u, ring) {
+    var S = env.S, sp = env.sp, kids = [];
+    kids.push(rect((u - 7.6) * S, -16.5 * S, 15.2 * S, 33 * S, 2.6 * S, { fill: ring, stroke: A.inkOf(ring), 'stroke-width': 1.3 }));
+    kids.push(rect((u - 5.6) * S, -13.6 * S, 11.2 * S, 27.2 * S, 1.6 * S, { fill: '#26282c' }));
+    kids.push(path('M ' + env.k(u, -13.6) + ' V ' + env.k(13.6), { fill: 'none', stroke: '#3c4047', 'stroke-width': 0.9 }));
+    [-2.8, 2.8].forEach(function (du) {
+      sp.bridge.forEach(function (v, i) { kids.push(circle((u + du) * S, env.vAt(i, u) * S, 1.05 * S, { fill: '#9aa2ab' })); });
+    });
+    return g({ id: id }, kids);
+  }
+  function knob(env, id, u, v, r) {
+    var S = env.S;
+    return g({ id: id }, [
+      circle(u * S, v * S, r * S, { fill: '#3b3f46', stroke: '#1f2226', 'stroke-width': 1.4 }),
+      circle(u * S, v * S, r * 0.52 * S, { fill: '#5a606a' }),
+      path('M ' + env.k(u, v) + ' L ' + env.k(u + r * 0.2, v - r * 0.78), { fill: 'none', stroke: BONE, 'stroke-width': 1.2, 'stroke-linecap': 'round' })]);
+  }
+  function domeKnob(env, id, u, v, r) {
+    var S = env.S;
+    return g({ id: id }, [
+      circle(u * S, v * S, r * S, { fill: CHROME, stroke: METAL_INK, 'stroke-width': 1.3 }),
+      circle(u * S, v * S, r * 0.72 * S, { fill: 'none', stroke: '#9aa3ad', 'stroke-width': 1.1, 'stroke-dasharray': '1.2 1.1' }),
+      circle((u - r * 0.25) * S, (v - r * 0.3) * S, r * 0.3 * S, { fill: '#ffffff', 'fill-opacity': 0.75 })]);
+  }
+  function plateBridge(env, u0, u1, hh) {
+    var S = env.S, sp = env.sp, kids = [];
+    kids.push(rect(u0 * S, -hh * S, (u1 - u0) * S, 2 * hh * S, 2.2 * S, { fill: METAL, stroke: METAL_INK, 'stroke-width': 1.4 }));
+    sp.bridge.forEach(function (v) {
+      kids.push(rect((env.uSaddle - 2.6) * S, (v - 1.5) * S, 5.2 * S, 3 * S, 1 * S, { fill: '#8a939c', stroke: METAL_INK, 'stroke-width': 0.7 }));
+    });
+    return g({ id: 'bridge' }, kids);
+  }
+  /** a finish whose colour darkens towards the edges, with an optional thin binding just inside the outline */
+  function burstFinish(opts) {
+    return function (env, kids) {
+      var S = env.S, c = env.body, id = 'burst-' + env.o.__id;
+      var cx = opts.cx * S, r = opts.r * S;
+      env.defs.push(el('radialGradient', { id: id, gradientUnits: 'userSpaceOnUse', cx: n(cx), cy: 0, r: n(r),
+        gradientTransform: 'translate(' + n(cx) + ',0) scale(1,' + opts.squash + ') translate(' + n(-cx) + ',0)' }, [
+        el('stop', { offset: 0, 'stop-color': A.lighten(c, opts.lift || 0) }),
+        el('stop', { offset: opts.hold, 'stop-color': c }),
+        el('stop', { offset: 1, 'stop-color': opts.edge(c) })]));
+      kids.push(path(env.bodyD, { fill: 'url(#' + id + ')' }, { id: 'body-finish' }));
+      var clip = [];
+      if (opts.figure) clip = clip.concat(opts.figure(env));
+      if (opts.binding) clip.push(path(env.bodyD, { fill: 'none', stroke: opts.binding, 'stroke-width': opts.bindingW || 6 }, { id: 'binding' }));
+      clip.push(ellipse(opts.cx * 0.95 * S, -opts.r * 0.3 * S, opts.r * 0.55 * S, opts.r * 0.12 * S,
+        { fill: '#ffffff', 'fill-opacity': opts.gloss || 0.08 }, { id: 'gloss' }));
+      kids.push(g({ 'clip-path': 'url(#clip-prop-body)' }, clip));
+    };
+  }
+
+  var SIZE = { key: 'size', label: 'Size', type: 'range', min: 85, max: 115, step: 1, def: 100, unit: '%' };
+  function tilt(def, lo, hi) { return { key: 'tilt', label: 'Tilt', type: 'range', min: lo, max: hi, step: 1, def: def, unit: '°' }; }
+
+  // ---------------------------------------------------------------- generic: acoustic guitar
+  var ACOUSTIC = {
+    id: 'acoustic-guitar', LB: 170, centre: [188, 360], scale: 1,
+    body: [['M', 0, 0], ['C', 0, -34, 21, -62, 50, -62], ['C', 76, -62, 92, -38, 108, -38], ['C', 122, -38, 128, -46, 142, -46],
+           ['C', 158, -46, 170, -34, 170, -12], ['L', 170, 12], ['C', 170, 34, 158, 46, 142, 46], ['C', 128, 46, 122, 38, 108, 38],
+           ['C', 92, 38, 76, 62, 50, 62], ['C', 21, 62, 0, 34, 0, 0], ['Z']],
+    neck: { uNut: 306, scaleLen: 136 / (1 - Math.pow(2, -14 / 12)), frets: 19, hwNut: 8.8, hwEnd: 11.8, dots: [3, 5, 7, 9, 12], double: [12] },
+    strings: { nut: [-6.25, -3.75, -1.25, 1.25, 3.75, 6.25], bridge: [-10, -6, -2, 2, 6, 10], w: [1.3, 1.15, 1, 0.85, 0.72, 0.62], anchor: 0 },
+    head: { len: 50, hw: 14.2, end: 'flat', posts: [0.25, 0.51, 0.77], postV: 9, tunerRx: 5, tunerRy: 3.5 },
+    strum: { u: 89, edge: 47.5, vTip: 8.5 },
+    details: function (env) {
+      return { under: soundHole(env, 118, 17, [[6.6, 0.9], [3.6, 2.2]]).concat([beltBridge(env, ROSEWOOD, 25, env.uSaddle - 8, env.uSaddle + 4.2), saddleLine(env, 3.2)]), over: [pins(env, 1.45)] };
+    }
+  };
+  ACOUSTIC.strings.anchor = ACOUSTIC.neck.uNut - ACOUSTIC.neck.scaleLen - 4.6;
+
+  // ---------------------------------------------------------------- generic: ukulele
+  var UKE = {
+    id: 'ukulele', LB: 120, centre: [200, 356], scale: 1,
+    body: [['M', 0, 0], ['C', 0, -26, 15, -45, 38, -45], ['C', 56, -45, 62, -31, 75, -31], ['C', 85, -31, 88, -36, 97, -36],
+           ['C', 109, -36, 120, -27, 120, -10], ['L', 120, 10], ['C', 120, 27, 109, 36, 97, 36], ['C', 88, 36, 85, 31, 75, 31],
+           ['C', 62, 31, 56, 45, 38, 45], ['C', 15, 45, 0, 26, 0, 0], ['Z']],
+    neck: { uNut: 208, scaleLen: 176, frets: 15, hwNut: 8.4, hwEnd: 10.4, dots: [5, 7, 10, 12] },
+    strings: { nut: [-5.4, -1.8, 1.8, 5.4], bridge: [-7.2, -2.4, 2.4, 7.2], w: [1.15, 1.15, 1.15, 1.15], anchor: 28.5 },
+    head: { len: 40, hw: 13, end: 'crown', posts: [0.34, 0.7], postV: 7.6, tunerRx: 4.2, tunerRy: 3 },
+    strum: { u: 57, edge: 39.5, vTip: 6 },
+    details: function (env) {
+      var S = env.S, u = env.uSaddle;
+      var bridge = rect((u - 6.5) * S, -19 * S, 11 * S, 38 * S, 2.6 * S, { fill: ROSEWOOD, stroke: WOOD_INK, 'stroke-width': env.W_SMALL }, { id: 'bridge' });
+      return { under: soundHole(env, 84, 12.5, [[3.4, 1.8]]).concat([bridge, saddleLine(env, 2.6)]), over: [pins(env, 1.25)] };
+    }
+  };
+
+  // ---------------------------------------------------------------- generic: electric guitar and bass (solid bodies)
+  function solidDetails(bridgeAt, neckAt, len, hh, plate) {
+    return function (env) {
+      var cover = A.luma(env.body) < 0.3 ? '#efe9d8' : '#2f3238';
+      return {
+        under: [pickup(env, 'pickup-bridge', bridgeAt, len, hh, cover), pickup(env, 'pickup-neck', neckAt, len, hh, cover), plateBridge(env, plate[0], plate[1], plate[2]),
+                knob(env, 'knob-volume', bridgeAt - 4, 36.5, 5.2), knob(env, 'knob-tone', bridgeAt - 21, 41, 5.2)]
+      };
+    };
+  }
+  var ELECTRIC = {
+    id: 'electric-guitar', LB: 140, centre: [190, 362], scale: 1, buttV: 1,
+    body: [['M', 0, 1], ['C', 0, -30, 16, -54, 40, -54], ['C', 60, -54, 66, -40, 80, -39], ['C', 94, -38, 100, -47, 112, -47],
+           ['C', 127, -47, 143, -46, 150, -37], ['C', 155, -30, 152, -24, 146, -24], ['C', 138, -24, 128, -22, 124, -12.5],
+           ['L', 124, 12.5], ['C', 126, 21, 131, 23, 137, 26], ['C', 146, 30, 146, 42, 135, 43], ['C', 123, 44, 114, 46, 104, 46],
+           ['C', 94, 46, 86, 40, 76, 40], ['C', 64, 40, 56, 56, 38, 56], ['C', 16, 56, 0, 34, 0, 1], ['Z']],
+    neck: { uNut: 264, scaleLen: 228, frets: 21, hwNut: 8.2, hwEnd: 11, dots: [3, 5, 7, 9, 12, 15, 17, 19, 21], double: [12] },
+    strings: { nut: [-5.9, -3.54, -1.18, 1.18, 3.54, 5.9], bridge: [-9, -5.4, -1.8, 1.8, 5.4, 9], w: [1.2, 1.05, 0.9, 0.78, 0.66, 0.58], anchor: 31, colour: '#eef0f2' },
+    head: { len: 52, hw: 13.6, end: 'point', posts: [0.22, 0.47, 0.72], postV: 8.6, tunerRx: 4.6, tunerRy: 3.2, tunerFill: METAL },
+    strum: { u: 72, edge: 40, vTip: 8 },
+    details: function (env) {
+      var cover = A.luma(env.body) < 0.3 ? '#efe9d8' : '#2f3238';
+      return {
+        under: [pickup(env, 'pickup-bridge', 54, 12, 14.5, cover), pickup(env, 'pickup-neck', 88, 12, 14.5, cover), plateBridge(env, 27, 43, 15.5),
+                knob(env, 'knob-volume', 50, 37, 5.2), knob(env, 'knob-tone', 33, 41.5, 5.2)]
+      };
+    }
+  };
+  var BASS = {
+    id: 'bass-guitar', LB: 152, centre: [186, 366], scale: 0.96, buttV: 1,
+    body: [['M', 0, 1], ['C', 0, -30, 17, -53, 42, -53], ['C', 63, -53, 70, -39, 86, -38], ['C', 101, -37, 108, -46, 121, -46],
+           ['C', 138, -46, 158, -46, 166, -37], ['C', 171, -30, 168, -24, 161, -24], ['C', 151, -24, 140, -22, 135, -12.5],
+           ['L', 135, 12.5], ['C', 137, 21, 142, 23, 148, 26], ['C', 157, 30, 157, 42, 146, 43], ['C', 133, 44, 123, 45, 112, 45],
+           ['C', 101, 45, 92, 39, 82, 39], ['C', 69, 39, 60, 55, 40, 55], ['C', 17, 55, 0, 34, 0, 1], ['Z']],
+    neck: { uNut: 322, scaleLen: 290, frets: 20, hwNut: 7.8, hwEnd: 11.6, dots: [3, 5, 7, 9, 12, 15, 17, 19], double: [12] },
+    strings: { nut: [-5.1, -1.7, 1.7, 5.1], bridge: [-8.4, -2.8, 2.8, 8.4], w: [2.1, 1.8, 1.5, 1.25], anchor: 27, colour: '#e3e6ea' },
+    head: { len: 60, hw: 14.5, end: 'point', posts: [0.3, 0.64], postV: 8.4, tunerRx: 6.2, tunerRy: 4.4, tunerFill: METAL },
+    strum: { u: 74, edge: 39.5, vTip: 9 },
+    details: function (env) {
+      var cover = A.luma(env.body) < 0.3 ? '#efe9d8' : '#2f3238';
+      return {
+        under: [pickup(env, 'pickup-bridge', 56, 9, 13.5, cover), pickup(env, 'pickup-neck', 90, 9, 13.5, cover), plateBridge(env, 23, 41, 14),
+                knob(env, 'knob-volume', 52, 36.5, 5.2), knob(env, 'knob-tone', 35, 41, 5.2)]
+      };
+    }
+  };
+
+  // ---------------------------------------------------------------- registration
+  function reg(spec, o) {
+    A.addProp({
+      id: spec.id, name: o.name, titleName: o.titleName, group: o.group, article: o.article || 'a',
+      controls: [{ key: 'colour', label: o.colourLabel || 'Body colour', type: 'colour', def: o.colours[0], swatches: o.colours }]
+        .concat(o.extra || []).concat([SIZE, tilt(o.tilt, 8, 30)]),
+      build: function (opts) { opts.__id = spec.id; return stringed(spec, opts); }
+    });
+  }
+  reg(ACOUSTIC, { name: 'Acoustic guitar', group: 'Guitars', article: 'an', tilt: 20, colours: ['#dfaa6b', '#f0d6a0', '#e58e3c', '#a8623a', '#5b4a44', '#f3efe6'] });
+  reg(ELECTRIC, { name: 'Electric guitar', group: 'Guitars', article: 'an', tilt: 20, colours: ['#d9483b', '#f2c53d', '#f3efe6', '#35393f', '#3fa68c', '#e58e3c'] });
+  reg(BASS, { name: 'Bass guitar', group: 'Guitars', tilt: 18, colours: ['#f2c53d', '#d9483b', '#35393f', '#f3efe6', '#3fa68c', '#a8623a'] });
+  reg(UKE, { name: 'Ukulele', group: 'Guitars', tilt: 24, colours: ['#c98a4b', '#f0d6a0', '#f2a7b5', '#f2c53d', '#7fc8a9', '#8b5a3c'] });
+
+
+  // the builder and its parts, for prop files that add more stringed instruments
+  A.strings = {
+    stringed: stringed, reg: reg, fretAt: fretAt, wob: wob,
+    soundHole: soundHole, pins: pins, saddleLine: saddleLine, beltBridge: beltBridge, pickup: pickup, humbucker: humbucker,
+    knob: knob, domeKnob: domeKnob, plateBridge: plateBridge, burstFinish: burstFinish,
+    colours: { WOOD_INK: WOOD_INK, ROSEWOOD: ROSEWOOD, MAHOGANY: MAHOGANY, MAPLE: MAPLE, BONE: BONE, STRING: STRING, METAL: METAL, CHROME: CHROME, METAL_INK: METAL_INK, FRET: FRET }
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* Band props for the gopher generator: snare drum with sticks, keyboard on a stand, handheld microphone. */
+(function (root) {
+  'use strict';
+  var A = root.GopherGen || require('./engine.js');
+  var n = A.n, nums = A.nums, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse, rect = A.rect;
+
+  var METAL = '#c4cbd2', METAL_INK = '#5c6670', DARK = '#3b4048', DARK_INK = '#1f2226', SLATE = '#394655';
+
+  // ---------------------------------------------------------------- snare drum
+  function stick(id, butt, tip) {
+    var dx = tip[0] - butt[0], dy = tip[1] - butt[1], L = Math.hypot(dx, dy), deg = Math.atan2(dy, dx) * 180 / Math.PI;
+    var d = 'M 1.5 -2.7 L ' + nums(L * 0.78, -2.3) + ' L ' + nums(L * 0.93, -1.25) + ' L ' + nums(L * 0.93, 1.25) +
+      ' L ' + nums(L * 0.78, 2.3) + ' L 1.5 2.7 Q -1.2 2.7 -1.2 0 Q -1.2 -2.7 1.5 -2.7 Z';
+    return g({ id: id, transform: 'translate(' + n(butt[0]) + ',' + n(butt[1]) + ') rotate(' + n(deg) + ')' }, [
+      path(d, { fill: '#edd3a1', stroke: '#6a4831', 'stroke-width': 1.5, 'stroke-linejoin': 'round' }),
+      ellipse(L * 0.955, 0, 4.4, 2.9, { fill: '#edd3a1', stroke: '#6a4831', 'stroke-width': 1.5 })]);
+  }
+
+  A.addProp({
+    id: 'snare-drum', name: 'Snare drum', group: 'Band', article: 'a', face: { mood: 'focused' },
+    controls: [A.ctl.colour('Shell colour', ['#d9483b', '#f2c53d', '#35393f', '#f3efe6', '#3fa68c', '#e58e3c']), A.ctl.size(85, 115)],
+    build: function (o) {
+      var s = o.size / 100, F = A.frame(214, 378, 0, s), k = F.k;
+      var rx = 62, ry = 18, H = 44, shell = o.colour, ink = A.inkOf(shell);
+      var kids = [];
+      // stand: basket arms, post and tripod, all behind the drum
+      kids.push(A.tube('M ' + k(-36, H + 6) + ' L ' + k(0, H + 30) + ' L ' + k(36, H + 6), METAL, 4.2, METAL_INK, 'stand-basket'));
+      kids.push(A.tube('M ' + k(0, H + 24) + ' L ' + k(0, H + 76), METAL, 6, METAL_INK, 'stand-post'));
+      kids.push(A.tube('M ' + k(-44, H + 104) + ' L ' + k(0, H + 70) + ' L ' + k(44, H + 102), METAL, 4.6, METAL_INK, 'stand-legs'));
+      kids.push(A.tube('M ' + k(0, H + 70) + ' L ' + k(6, H + 110), METAL, 4.6, METAL_INK, 'stand-leg-front'));
+      [[-44, H + 104], [44, H + 102], [6, H + 110]].forEach(function (p, i) {
+        kids.push(ellipse(p[0] * s, (p[1] + 1.5) * s, 6.2 * s, 3.4 * s, { fill: DARK, stroke: DARK_INK, 'stroke-width': 1.4 }, { id: 'stand-foot-' + (i + 1) }));
+      });
+      // shell with a shaded left side and one glint
+      var shellD = 'M ' + k(-rx, 0) + ' V ' + k(H) + ' A ' + k(rx, ry) + ' 0 0 0 ' + k(rx, H) + ' V 0 Z';
+      kids.push(path(shellD, { fill: shell, stroke: ink, 'stroke-width': 3.4, 'stroke-linejoin': 'round' }, { id: 'shell' }));
+      var xs = -0.42 * rx, ys = H + ry * Math.sqrt(1 - 0.42 * 0.42);
+      kids.push(path('M ' + k(-rx, 0) + ' V ' + k(H) + ' A ' + k(rx, ry) + ' 0 0 0 ' + k(xs, ys) + ' V 0 Z', { fill: '#000000', 'fill-opacity': 0.1 }, { id: 'shell-shade' }));
+      kids.push(path('M ' + k(0.56 * rx, 12) + ' V ' + k(H + 4), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.32, 'stroke-width': 4.5, 'stroke-linecap': 'round' }, { id: 'shell-glint' }));
+      // bottom hoop, tension rods, lugs
+      kids.push(A.tube('M ' + k(-rx, H - 2.5) + ' A ' + k(rx, ry) + ' 0 0 0 ' + k(rx, H - 2.5), METAL, 4.2, METAL_INK, 'hoop-bottom'));
+      var rods = [], lugs = [];
+      [-64, -32, 0, 32, 64].forEach(function (a) {
+        var x = rx * Math.sin(a * Math.PI / 180), c = ry * Math.cos(a * Math.PI / 180);
+        rods.push(path('M ' + k(x, c + 3) + ' V ' + k(H + c - 4), null));
+        lugs.push(rect((x - 3.3) * s, (H / 2 + c - 6.5) * s, 6.6 * s, 13 * s, 2 * s, null));
+      });
+      kids.push(g({ id: 'tension-rods', style: { fill: 'none', stroke: METAL_INK, 'stroke-width': 1.4 } }, rods));
+      kids.push(g({ id: 'lugs', style: { fill: METAL, stroke: METAL_INK, 'stroke-width': 1.3 } }, lugs));
+      // top hoop and batter head
+      kids.push(ellipse(0, 0, (rx + 1.6) * s, (ry + 1.6) * s, { fill: METAL, stroke: METAL_INK, 'stroke-width': 1.8 }, { id: 'hoop-top' }));
+      kids.push(ellipse(0, -0.5 * s, (rx - 3.6) * s, (ry - 2.6) * s, { fill: '#f6f1e4', stroke: '#b3ab9a', 'stroke-width': 1 }, { id: 'head' }));
+      kids.push(ellipse(-2 * s, 0, 17 * s, 4.6 * s, { fill: '#000000', 'fill-opacity': 0.05 }, { id: 'head-wear' }));
+
+      // sticks run from the hands to the head; they are drawn in world coordinates
+      var nearGrip = [163, 317], farGrip = [293, 316];
+      var nearTip = F.W(-11, -3), farTip = F.W(13, -1.5);
+      function buttOf(grip, tip) { return [grip[0] + (grip[0] - tip[0]) * 0.42, grip[1] + (grip[1] - tip[1]) * 0.42]; }
+      var sticks = [stick('stick-far', buttOf(farGrip, farTip), farTip), stick('stick-near', buttOf(nearGrip, nearTip), nearTip)];
+
+      return {
+        prop: [g({ id: 'snare-drum', transform: F.tf }, kids)].concat(sticks),
+        silhouette: [
+          path(shellD, { 'stroke-width': 3.4 }, { transform: F.tf }),
+          ellipse(0, 0, (rx + 1.6) * s, (ry + 1.6) * s, { 'stroke-width': 1.8 }, { transform: F.tf })],
+        hands: { near: 'rest', far: { base: [farGrip[0] + 33, farGrip[1] + 6], tip: [farGrip[0] - 6, farGrip[1] - 1], width: 18.5, flip: true } },
+        look: F.W(0, -2)
+      };
+    }
+  });
+
+  // ---------------------------------------------------------------- keyboard on an X stand
+  A.addProp({
+    id: 'keyboard', name: 'Keyboard', group: 'Band', article: 'a',
+    controls: [A.ctl.colour('Case colour', ['#d9483b', '#35393f', '#f3efe6', '#8a939c', '#f2c53d', '#3fa68c']), A.ctl.toggle('headphones', 'Headphones', true),
+               A.ctl.size(85, 112), A.ctl.tilt(8, 0, 14)],
+    build: function (o) {
+      var s = o.size / 100, F = A.frame(212, 372, -o.tilt, s), k = F.k;
+      var W = 114, Dp = 25, SK = 14, tk = Math.tan(SK * Math.PI / 180);
+      var c = o.colour, ink = A.inkOf(c);
+      var skewTf = F.tf + ' skewX(' + SK + ')';
+      // skewed-face point -> world (for the hands)
+      function SW(x, y) { return F.W(x + y * tk, y); }
+      var kids = [];
+      // stand, behind the case
+      kids.push(A.tube('M ' + k(-60, 22) + ' L ' + k(58, 116), DARK, 6.2, DARK_INK, 'stand-leg-a'));
+      kids.push(A.tube('M ' + k(70, 22) + ' L ' + k(-52, 118), DARK, 6.2, DARK_INK, 'stand-leg-b'));
+      kids.push(A.tube('M ' + k(40, 116) + ' L ' + k(76, 116), DARK, 6.2, DARK_INK, 'stand-foot-a'));
+      kids.push(A.tube('M ' + k(-70, 118) + ' L ' + k(-34, 118), DARK, 6.2, DARK_INK, 'stand-foot-b'));
+      kids.push(circle(4.5 * s, 68.5 * s, 3.4 * s, { fill: METAL, stroke: DARK_INK, 'stroke-width': 1.4 }, { id: 'stand-pivot' }));
+      // the face of the case towards us
+      var nl = [-W + Dp * tk, Dp], nr = [W + Dp * tk, Dp];
+      var frontD = 'M ' + k(nl[0], nl[1]) + ' L ' + k(nr[0], nr[1]) + ' L ' + k(nr[0], nr[1] + 9) + ' L ' + k(nl[0], nl[1] + 9) + ' Z';
+      kids.push(path(frontD, { fill: A.darken(c, 0.2), stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'case-front' }));
+      // top face, drawn in a skewed frame so plain rectangles become the receding surface
+      var top = [];
+      var topD = 'M ' + k(-W, -Dp) + ' H ' + k(W) + ' V ' + k(Dp) + ' H ' + k(-W) + ' Z';
+      top.push(path(topD, { fill: c, stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'case-top' }));
+      var kx0 = -108, kx1 = 108, ky0 = -22, ky1 = 10.5, nk = 22, kw = (kx1 - kx0) / nk;
+      top.push(rect(kx0 * s, ky0 * s, (kx1 - kx0) * s, (ky1 - ky0) * s, 1.2 * s, { fill: '#fbfaf5', stroke: SLATE, 'stroke-width': 1.3 }, { id: 'white-keys' }));
+      var seps = [], blacks = [];
+      for (var j = 0; j < nk - 1; j++) {
+        var x = kx1 - (j + 1) * kw;                      // low notes are on our right: the player faces us
+        seps.push(path('M ' + k(x, ky0) + ' V ' + k(ky1), null));
+        if ([0, 1, 3, 4, 5].indexOf(j % 7) >= 0) blacks.push(rect((x - 2.9) * s, (ky1 - 19.5) * s, 5.8 * s, 19.5 * s, 1 * s, null));
+      }
+      top.push(g({ id: 'key-gaps', style: { fill: 'none', stroke: '#a3abb5', 'stroke-width': 0.8 } }, seps));
+      top.push(g({ id: 'black-keys', style: { fill: '#2f3238' } }, blacks));
+      // control panel along the edge nearest us
+      var panel = [];
+      panel.push(rect(-14 * s, 14.2 * s, 34 * s, 7.6 * s, 1.4 * s, { fill: '#27313d', stroke: DARK_INK, 'stroke-width': 1 }));
+      panel.push(path('M ' + k(-9, 18) + ' H ' + k(8), { fill: 'none', stroke: '#96d6ff', 'stroke-width': 1.4, 'stroke-linecap': 'round' }));
+      [-78, -66, -54, -42].forEach(function (x) { panel.push(circle(x * s, 18 * s, 2.9 * s, { fill: '#2f3238', stroke: DARK_INK, 'stroke-width': 1 })); });
+      [34, 45, 56, 67, 78].forEach(function (x, i) {
+        panel.push(rect((x - 3.6) * s, 15.8 * s, 7.2 * s, 4.4 * s, 1 * s, { fill: i === 0 ? '#f2c53d' : '#eef0f2', stroke: DARK_INK, 'stroke-width': 0.9 }));
+      });
+      top.push(g({ id: 'panel' }, panel));
+      top.push(path('M ' + k(-W + 2, -Dp + 2) + ' H ' + k(W - 2), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.25, 'stroke-width': 1.6 }, { id: 'case-glint' }));
+
+      var nearTip = SW(-60, -12), farTip = SW(42, -12);
+      return {
+        prop: [g({ id: 'keyboard', transform: F.tf }, kids), g({ id: 'keyboard-top', transform: skewTf }, top)],
+        silhouette: [path(topD, { 'stroke-width': 3.2 }, { transform: skewTf }), path(frontD, { 'stroke-width': 3.2 }, { transform: F.tf })],
+        hands: {
+          near: { base: [nearTip[0] - 13, nearTip[1] - 41], tip: nearTip, width: 19 },
+          far: { base: [farTip[0] + 21, farTip[1] - 37], tip: farTip, width: 18.5, flip: true }
+        },
+        look: SW(-8, -6), headphones: o.headphones
+      };
+    }
+  });
+
+  // ---------------------------------------------------------------- handheld microphone
+  A.addProp({
+    id: 'microphone', name: 'Microphone', group: 'Band', article: 'a', face: { mood: 'dreamy' },
+    controls: [A.ctl.colour('Handle colour', ['#444b55', '#b8bec6', '#c9a227', '#d9483b', '#f3efe6', '#3fa68c']),
+               A.ctl.toggle('cable', 'Cable', true), A.ctl.toggle('notes', 'Music notes', true), A.ctl.toggle('headphones', 'Headphones', false),
+               A.ctl.size(85, 115), A.ctl.tilt(58, 44, 72, 'Angle')],
+    build: function (o) {
+      var s = o.size / 100, F = A.frame(282, 264, o.tilt, s), k = F.k;
+      var c = o.colour, ink = A.inkOf(c), R = 14.5, kids = [], world = [];
+      var a = o.tilt * Math.PI / 180, dir = [Math.cos(a), Math.sin(a)];
+      if (o.cable) {
+        var E = F.W(91, 0), Z = [E[0] + 96, 477];
+        world.push(path('M ' + nums(E[0], E[1]) + ' C ' + nums(E[0] + dir[0] * 34, E[1] + dir[1] * 34, Z[0] - 62, Z[1] + 4, Z[0], Z[1]),
+          { fill: 'none', stroke: DARK, 'stroke-width': 3.6, 'stroke-linecap': 'round' }, { id: 'microphone-cable' }));
+      }
+      var handleD = 'M ' + k(14, -7.6) + ' L ' + k(87, -5.7) + ' Q ' + k(92.5, -5.4, 92.5, 0) + ' Q ' + k(92.5, 5.4, 87, 5.7) + ' L ' + k(14, 7.6) + ' Z';
+      kids.push(path(handleD, { fill: c, stroke: ink, 'stroke-width': 2.8, 'stroke-linejoin': 'round' }, { id: 'handle' }));
+      kids.push(path('M ' + k(24, -4) + ' L ' + k(84, -2.8), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.22, 'stroke-width': 1.8, 'stroke-linecap': 'round' }, { id: 'handle-glint' }));
+      kids.push(rect(40 * s, -2.3 * s, 11 * s, 4.6 * s, 1.6 * s, { fill: A.lighten(c, 0.35), stroke: ink, 'stroke-width': 1 }, { id: 'switch' }));
+      kids.push(rect(9 * s, -9.4 * s, 8.5 * s, 18.8 * s, 2.2 * s, { fill: METAL, stroke: METAL_INK, 'stroke-width': 1.8 }, { id: 'collar' }));
+      // grille: lit ball, shaded lower-left, a few mesh lines
+      kids.push(circle(0, 0, R * s, { fill: '#d6dbe1', stroke: METAL_INK, 'stroke-width': 2.8 }, { id: 'grille' }));
+      // shade sits on the screen-lower-left of the ball whatever the mic's angle: screen direction (-0.55, 0.83) in local axes
+      var la = Math.atan2(0.83 * Math.cos(a) + 0.55 * Math.sin(a), -0.55 * Math.cos(a) + 0.83 * Math.sin(a));
+      var r1 = (R - 1.4) * s, p0 = [r1 * Math.cos(la - 1.25), r1 * Math.sin(la - 1.25)], p1 = [r1 * Math.cos(la + 1.25), r1 * Math.sin(la + 1.25)];
+      kids.push(path('M ' + nums(p0[0], p0[1]) + ' A ' + nums(r1, r1) + ' 0 0 1 ' + nums(p1[0], p1[1]) + ' A ' + nums(r1 * 1.5, r1 * 1.5) + ' 0 0 0 ' + nums(p0[0], p0[1]) + ' Z',
+        { fill: '#000000', 'fill-opacity': 0.13 }, { id: 'grille-shade' }));
+      var mesh = [];
+      [-8, -2.5, 3, 8.5].forEach(function (x) {
+        var h = Math.sqrt(R * R - x * x) - 1.6;
+        mesh.push(path('M ' + k(x, -h) + ' Q ' + k(x + 3.4, 0, x, h), null));
+      });
+      [-6.5, 0, 6.5].forEach(function (y) {
+        var w = Math.sqrt(R * R - y * y) - 1.6;
+        mesh.push(path('M ' + k(-w, y) + ' Q ' + k(0, y + (y === 0 ? 0 : (y > 0 ? 1.6 : -1.6)), w, y), null));
+      });
+      kids.push(g({ id: 'grille-mesh', style: { fill: 'none', stroke: METAL_INK, 'stroke-opacity': 0.5, 'stroke-width': 1 } }, mesh));
+      kids.push(path('M ' + k(13.2, -8.4) + ' V ' + k(8.4), { fill: 'none', stroke: METAL_INK, 'stroke-opacity': 0.6, 'stroke-width': 1.1 }, { id: 'collar-band' }));
+
+      // far hand wraps the handle from the gopher's right edge, at right angles to it
+      if (o.notes) {        // two notes rising from the grille, in the gopher's outline colour
+        var g0 = F.W(-8, -22);
+        var note = function (x, y, sc, deg, beamed) {
+          var parts = [ellipse(0, 0, 6, 4.3, { fill: SLATE }, { transform: 'rotate(-22)' }),
+                       path('M 5.2 -1.6 V -24', { fill: 'none', stroke: SLATE, 'stroke-width': 2.4, 'stroke-linecap': 'round' })];
+          if (beamed) {
+            parts.push(ellipse(16, -4, 6, 4.3, { fill: SLATE }, { transform: 'rotate(-22 16 -4)' }),
+                       path('M 21.2 -5.6 V -28', { fill: 'none', stroke: SLATE, 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+                       path('M 5.2 -24 L 21.2 -28 L 21.2 -23 L 5.2 -19 Z', { fill: SLATE, stroke: SLATE, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
+          } else {
+            parts.push(path('M 5.2 -24 C 12 -20 14 -14 10 -8', { fill: 'none', stroke: SLATE, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+          }
+          return g({ transform: 'translate(' + n(x) + ',' + n(y) + ') rotate(' + n(deg) + ') scale(' + n(sc) + ')' }, parts);
+        };
+        // they float off to the right, clear of the face
+        world.push(g({ id: 'music-notes' }, [note(g0[0] + 104, g0[1] + 18, 1.25, 12, false), note(g0[0] + 128, g0[1] - 34, 1.15, -6, true)]));
+      }
+      var G = F.W(55, 0), nx = Math.sin(a), ny = -Math.cos(a);     // unit normal pointing screen upper-right
+      return {
+        prop: world.concat([g({ id: 'microphone', transform: F.tf }, kids)]),
+        silhouette: [path(handleD, { 'stroke-width': 2.8 }, { transform: F.tf }), circle(0, 0, R * s, { 'stroke-width': 2.8 }, { transform: F.tf })],
+        hands: { near: 'rest', far: { base: [G[0] + nx * 29, G[1] + ny * 29], tip: [G[0] - nx * 8.5, G[1] - ny * 8.5], width: 18.5, flip: true } },
+        look: F.W(0, 0), headphones: o.headphones
+      };
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* A patchable semi-modular synth on a stand: five modules of sliders, knobs and jacks, patch cables, optional LEDs. */
+(function (root) {
+  'use strict';
+  var A = root.GopherGen || require('./engine.js');
+  var n = A.n, nums = A.nums, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse, rect = A.rect;
+  var DARK = '#3b4048', DARK_INK = '#1f2226', METAL = '#c4cbd2', METAL_INK = '#5c6670';
+  var CABLES = ['#d9483b', '#f2c53d', '#3b82c4', '#3fa68c'];
+
+  A.addProp({
+    id: 'patch-synth', name: 'Patch synth', titleName: 'patchable synth', group: 'Band', article: 'a', face: { mood: 'focused' },
+    controls: [A.ctl.colour('Panel colour', ['#3a4150', '#d6dadf', '#efe7d6', '#26282c', '#4f6f9a', '#e58e3c']),
+               A.ctl.toggle('cables', 'Patch cables', true), A.ctl.toggle('lights', 'Lights', true), A.ctl.toggle('headphones', 'Headphones', true),
+               A.ctl.size(88, 108), A.ctl.tilt(0, -6, 6)],
+    build: function (o) {
+      var s = o.size / 100, F = A.frame(212, 352, -o.tilt, s), k = F.k;
+      var panel = o.colour, pInk = A.inkOf(panel), dark = A.luma(panel) < 0.45;
+      var label = dark ? '#e9edf2' : '#2b2f36', slot = dark ? '#15181c' : '#3a3f47', line = dark ? '#596273' : '#a9b0b9';
+      var WOOD = '#9a6a43', WOOD_INK = '#573c28';
+      var W = 104, H = 50, M = 5, mw = 2 * W / M;
+      var kids = [], cablesUnder = [], cablesOver = [];
+
+      // ---- stand, behind the case
+      kids.push(A.tube('M ' + k(-70, 46) + ' L ' + k(62, 126), DARK, 6.2, DARK_INK, 'stand-leg-a'));
+      kids.push(A.tube('M ' + k(70, 46) + ' L ' + k(-62, 126), DARK, 6.2, DARK_INK, 'stand-leg-b'));
+      kids.push(A.tube('M ' + k(44, 126) + ' L ' + k(80, 126), DARK, 6.2, DARK_INK, 'stand-foot-a'));
+      kids.push(A.tube('M ' + k(-80, 126) + ' L ' + k(-44, 126), DARK, 6.2, DARK_INK, 'stand-foot-b'));
+      kids.push(circle(0, 86 * s, 3.4 * s, { fill: METAL, stroke: DARK_INK, 'stroke-width': 1.4 }, { id: 'stand-pivot' }));
+
+      // ---- case: wooden end cheeks and the panel between them
+      [-1, 1].forEach(function (side) {
+        var x0 = side < 0 ? -W - 12 : W - 1;
+        kids.push(rect(x0 * s, (-H - 4) * s, 13 * s, (2 * H + 8) * s, 4 * s, { fill: WOOD, stroke: WOOD_INK, 'stroke-width': 3, 'stroke-linejoin': 'round' }, { id: 'cheek-' + (side < 0 ? 'left' : 'right') }));
+        kids.push(path('M ' + k(x0 + 4.5, -H + 2) + ' C ' + k(x0 + 7, -H + 30, x0 + 3, H - 30, x0 + 6, H), { fill: 'none', stroke: WOOD_INK, 'stroke-opacity': 0.35, 'stroke-width': 1.2 }));
+      });
+      var panelD = 'M ' + k(-W, -H) + ' H ' + k(W) + ' V ' + k(H) + ' H ' + k(-W) + ' Z';
+      kids.push(path(panelD, { fill: panel, stroke: pInk, 'stroke-width': 3, 'stroke-linejoin': 'round' }, { id: 'panel' }));
+      kids.push(path('M ' + k(-W + 2, -H + 2.5) + ' H ' + k(W - 2), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.18, 'stroke-width': 2 }, { id: 'panel-glint' }));
+
+      // ---- modules
+      var jacks = [], mods = [];
+      var layout = [   // per module: slider positions (0 low .. 1 high), knob count
+        { sl: [0.62, 0.35, 0.8], kn: 1 }, { sl: [0.45, 0.7, 0.25], kn: 1 }, { sl: [0.55, 0.3], kn: 2 },
+        { sl: [0.75, 0.4, 0.6], kn: 1 }, { sl: [0.2, 0.5, 0.85, 0.35], kn: 0 }];
+      layout.forEach(function (mod, m) {
+        var x0 = -W + m * mw, cx = x0 + mw / 2, parts = [];
+        if (m) parts.push(path('M ' + k(x0, -H + 3) + ' V ' + k(H - 3), { fill: 'none', stroke: line, 'stroke-width': 1.2 }));
+        // label: a bar standing in for the module's name, and tick marks for the scale
+        parts.push(path('M ' + k(x0 + 6, -H + 6.5) + ' H ' + k(x0 + 6 + mw * 0.42), { fill: 'none', stroke: label, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+        if (o.lights) {
+          parts.push(circle((x0 + mw - 7) * s, (-H + 6.5) * s, 4.2 * s, { fill: '#ff6b57', 'fill-opacity': 0.3 }));
+          parts.push(circle((x0 + mw - 7) * s, (-H + 6.5) * s, 2 * s, { fill: m === 2 ? '#7cf29a' : '#ff6b57', stroke: '#7a2018', 'stroke-width': 0.6 }));
+        } else {
+          parts.push(circle((x0 + mw - 7) * s, (-H + 6.5) * s, 2 * s, { fill: '#5a2a26', stroke: '#2a1513', 'stroke-width': 0.6 }));
+        }
+        var nsl = mod.sl.length, gap = (mw - 10) / nsl;
+        mod.sl.forEach(function (v, j) {
+          var x = x0 + 5 + gap * (j + 0.5), y0 = -H + 15, y1 = -4, y = y1 - (y1 - y0) * v;
+          parts.push(path('M ' + k(x, y0) + ' V ' + k(y1), { fill: 'none', stroke: slot, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+          [y0 + 3, (y0 + y1) / 2, y1 - 3].forEach(function (ty) {
+            parts.push(path('M ' + k(x + 3.2, ty) + ' H ' + k(x + 5), { fill: 'none', stroke: label, 'stroke-opacity': 0.55, 'stroke-width': 0.9 }));
+          });
+          parts.push(rect((x - 3.8) * s, (y - 2.4) * s, 7.6 * s, 4.8 * s, 1.2 * s, { fill: '#f3f0e8', stroke: '#2b2f36', 'stroke-width': 1.1 }));
+          parts.push(path('M ' + k(x - 3.8, y) + ' H ' + k(x + 3.8), { fill: 'none', stroke: '#2b2f36', 'stroke-width': 0.9 }));
+          if (m === 3 && j === 1) mods.grab = [x, y];
+          if (m === 0 && j === 1) mods.near = [x, y];
+        });
+        for (var q = 0; q < mod.kn; q++) {
+          var kx = mod.kn === 1 ? cx : x0 + mw * (0.3 + 0.4 * q), ky = 11, ang = (m * 47 + q * 80) % 270 - 135;
+          var a = (ang - 90) * Math.PI / 180;
+          parts.push(circle(kx * s, ky * s, 5.4 * s, { fill: '#2b2f36', stroke: DARK_INK, 'stroke-width': 1.2 }));
+          parts.push(circle(kx * s, ky * s, 3.6 * s, { fill: '#454b55' }));
+          parts.push(path('M ' + k(kx, ky) + ' L ' + k(kx + 4.6 * Math.cos(a), ky + 4.6 * Math.sin(a)), { fill: 'none', stroke: '#f3f0e8', 'stroke-width': 1.3, 'stroke-linecap': 'round' }));
+        }
+        // jacks: two rows of three
+        for (var r = 0; r < 2; r++) {
+          for (var c = 0; c < 3; c++) {
+            var jx = x0 + mw * (0.22 + 0.28 * c), jy = 26 + r * 12.5;
+            jacks.push([jx, jy]);
+            parts.push(circle(jx * s, jy * s, 3.5 * s, { fill: METAL, stroke: METAL_INK, 'stroke-width': 1 }));
+            parts.push(circle(jx * s, jy * s, 1.6 * s, { fill: '#111214' }));
+          }
+        }
+        kids.push(g({ id: 'module-' + (m + 1) }, parts));
+      });
+      function J(m, r, c) { return jacks[m * 6 + r * 3 + c]; }
+
+      // ---- patch cables: each droops between two jacks; plugs at the ends
+      function plug(p, col) {
+        return g(null, [circle(p[0] * s, p[1] * s, 3.4 * s, { fill: col, stroke: A.inkOf(col), 'stroke-width': 1.2 }),
+                        circle(p[0] * s, p[1] * s, 1.4 * s, { fill: A.darken(col, 0.4) })]);
+      }
+      if (o.cables) {
+        [[J(0, 0, 2), J(2, 1, 0), 30, 0], [J(1, 1, 1), J(3, 0, 2), 24, 1], [J(3, 1, 0), J(4, 0, 1), 18, 2]].forEach(function (cb, i) {
+          var a = cb[0], b = cb[1], col = CABLES[cb[3]];
+          var d = 'M ' + k(a[0], a[1]) + ' C ' + k(a[0] + 4, a[1] + cb[2], b[0] - 4, b[1] + cb[2], b[0], b[1]);
+          cablesOver.push(A.tube(d, col, 2.6, A.inkOf(col), 'cable-' + (i + 1)), plug(a, col), plug(b, col));
+        });
+      }
+      kids.push(g({ id: 'patch-cables' }, cablesOver));
+
+      // ---- the cable being patched: plugged in at one end, held in the near hand at the other (world coordinates)
+      var held = [];
+      var hand = [131, 286], from = F.W(J(1, 0, 0)[0], J(1, 0, 0)[1]);
+      if (o.cables) {
+        var col = CABLES[3];
+        held.push(A.tube('M ' + nums(from[0], from[1]) + ' C ' + nums(from[0] + 6, from[1] + 28, hand[0] + 44, hand[1] + 44, hand[0] + 10, hand[1] + 5),
+          col, 2.6, A.inkOf(col), 'cable-held'));
+        held.push(g({ transform: 'translate(' + n(from[0]) + ',' + n(from[1]) + ') rotate(' + n(-o.tilt) + ')' }, [plug([0, 0], col)]));
+        // the free plug pokes out of the fist, tip down and to the left
+        held.push(g({ id: 'held-plug', transform: 'translate(' + n(hand[0] - 5) + ',' + n(hand[1] + 6) + ') rotate(-135)' }, [
+          rect(-2.9, -1, 5.8, 14, 1.4, { fill: col, stroke: A.inkOf(col), 'stroke-width': 1.2 }),
+          rect(-1.5, -9, 3, 8.5, 1, { fill: METAL, stroke: METAL_INK, 'stroke-width': 0.9 }),
+          path('M -1.5 -5 H 1.5', { fill: 'none', stroke: METAL_INK, 'stroke-width': 0.8 })]));
+      }
+
+      var grab = F.W(mods.grab[0], mods.grab[1]), nearCap = F.W(mods.near[0], mods.near[1]);
+      // with no cable to hold, the near hand reaches over the top and nudges a slider instead
+      var nearPose = o.cables ? { base: [hand[0] + 34, hand[1] - 15], tip: [hand[0] - 2, hand[1] + 2], width: 19 }
+                              : { base: [nearCap[0] - 16, nearCap[1] - 37], tip: [nearCap[0] - 1, nearCap[1] + 1], width: 19 };
+      return {
+        prop: [g({ id: 'patch-synth', transform: F.tf }, kids)].concat(held),
+        silhouette: [path(panelD, { 'stroke-width': 3 }, { transform: F.tf }),
+                     rect((-W - 12) * s, (-H - 4) * s, (2 * W + 24) * s, (2 * H + 8) * s, 4 * s, { 'stroke-width': 3 }, { transform: F.tf })],
+        hands: {
+          near: nearPose,
+          far: { base: [grab[0] + 22, grab[1] - 36], tip: [grab[0] + 1, grab[1] + 1], width: 18.5, flip: true }
+        },
+        look: o.cables ? [hand[0] + 6, hand[1] + 30] : nearCap, headphones: o.headphones
+      };
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* Everyday props for the gopher generator: laptop, coffee mug, book. */
+(function (root) {
+  'use strict';
+  var A = root.GopherGen || require('./engine.js');
+  var n = A.n, nums = A.nums, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse, rect = A.rect;
+  var SLATE = '#394655';
+
+  // ---------------------------------------------------------------- laptop
+  A.addProp({
+    id: 'laptop', name: 'Laptop', group: 'Everyday', article: 'a',
+    controls: [A.ctl.colour('Case colour', ['#d5dae0', '#6b7480', '#f3efe6', '#f2a7b5', '#35393f', '#e9c46a']),
+               A.ctl.toggle('dark', 'Dark editor theme', true), A.ctl.toggle('headphones', 'Headphones', false), A.ctl.size(85, 112), A.ctl.tilt(6, -8, 12)],
+    build: function (o) {
+      var s = o.size / 100, F = A.frame(206, 352, -o.tilt, s), k = F.k;
+      var c = o.colour, ink = A.inkOf(c), kids = [];
+      // base: front lip, deck, keys, trackpad
+      var deckD = 'M ' + k(-78, 4) + ' L ' + k(78, 4) + ' L ' + k(92, 36) + ' L ' + k(-92, 36) + ' Z';
+      kids.push(path('M ' + k(-92, 36) + ' L ' + k(92, 36) + ' L ' + k(90, 41.5) + ' L ' + k(-90, 41.5) + ' Z',
+        { fill: A.darken(c, 0.24), stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'base-lip' }));
+      kids.push(path(deckD, { fill: A.lighten(c, 0.1), stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'deck' }));
+      kids.push(path('M ' + k(-68, 8.5) + ' L ' + k(68, 8.5) + ' L ' + k(75, 24.5) + ' L ' + k(-75, 24.5) + ' Z', { fill: '#3b4350' }, { id: 'keys' }));
+      var rows = [];
+      [12.5, 16.5, 20.5].forEach(function (y) { var w = 68 + (y - 8.5) * 7 / 16; rows.push(path('M ' + k(-w, y) + ' H ' + k(w), null)); });
+      for (var i = -6; i <= 6; i++) rows.push(path('M ' + k(i * 10.2, 8.5) + ' L ' + k(i * 11.25, 24.5), null));
+      kids.push(g({ id: 'key-gaps', style: { fill: 'none', stroke: '#667080', 'stroke-width': 0.9 } }, rows));
+      kids.push(path('M ' + k(-15, 27.5) + ' L ' + k(15, 27.5) + ' L ' + k(16.5, 33.5) + ' L ' + k(-16.5, 33.5) + ' Z',
+        { fill: A.darken(c, 0.07), stroke: ink, 'stroke-width': 1, 'stroke-linejoin': 'round' }, { id: 'trackpad' }));
+      // lid and screen
+      var lid = rect(-76 * s, -92 * s, 152 * s, 96 * s, 6 * s, { fill: c, stroke: ink, 'stroke-width': 3.2 }, { id: 'lid' });
+      kids.push(lid);
+      kids.push(rect(-70.5 * s, -86.5 * s, 141 * s, 83 * s, 3.4 * s, { fill: '#2a3038' }, { id: 'bezel' }));
+      var bg = o.dark ? '#27313d' : '#f7f9fb', plain = o.dark ? '#cdd5df' : '#9aa7b5';
+      kids.push(rect(-66.5 * s, -82.5 * s, 133 * s, 75 * s, 1.6 * s, { fill: bg }, { id: 'screen' }));
+      var col = { kw: '#8aa9ff', fn: '#f5a3bd', str: '#8fca82', plain: plain };
+      var lines = [[0, [[15, 'kw'], [20, 'plain']]], null, [0, [[11, 'kw'], [16, 'fn'], [5, 'plain']]], [9, [[13, 'plain'], [18, 'fn'], [26, 'str']]],
+                   [9, [[9, 'kw'], [22, 'plain'], [8, 'str']]], [9, [[19, 'plain'], [12, 'fn']]], [0, [[4, 'plain']]]];
+      var code = [];
+      lines.forEach(function (ln, r) {
+        if (!ln) return;
+        var x = -59 + ln[0], y = -76.5 + r * 8.6;
+        ln[1].forEach(function (seg) {
+          code.push(rect(x * s, y * s, seg[0] * s, 3.8 * s, 1.9 * s, { fill: col[seg[1]] }));
+          x += seg[0] + 3.4;
+        });
+      });
+      kids.push(g({ id: 'code' }, code));
+      kids.push(rect(-66.5 * s, -13.5 * s, 133 * s, 6 * s, 0, { fill: '#96d6ff' }, { id: 'status-bar' }));
+      kids.push(path('M ' + k(-62, -10.5) + ' H ' + k(-44), { fill: 'none', stroke: SLATE, 'stroke-width': 1.6, 'stroke-linecap': 'round' }, { id: 'status-text' }));
+      kids.push(path('M ' + k(-76, -2) + ' H ' + k(76), { fill: 'none', stroke: ink, 'stroke-opacity': 0.5, 'stroke-width': 1.2 }, { id: 'hinge' }));
+
+      var nearTip = F.W(-84, 24), farTip = F.W(84, 22);
+      return {
+        prop: [g({ id: 'laptop', transform: F.tf }, kids)],
+        silhouette: [rect(-76 * s, -92 * s, 152 * s, 96 * s, 6 * s, { 'stroke-width': 3.2 }, { transform: F.tf }), path(deckD, { 'stroke-width': 3.2 }, { transform: F.tf })],
+        hands: {
+          near: { base: [nearTip[0] - 38, nearTip[1] - 9], tip: nearTip, width: 19.5 },
+          far: { base: [farTip[0] + 35, farTip[1] - 7], tip: farTip, width: 18.5, flip: true }
+        },
+        look: F.W(0, 20), headphones: o.headphones
+      };
+    }
+  });
+
+  // ---------------------------------------------------------------- coffee mug
+  A.addProp({
+    id: 'coffee-mug', name: 'Coffee mug', group: 'Everyday', article: 'a',
+    controls: [A.ctl.colour('Mug colour', ['#f3efe6', '#d9483b', '#f2c53d', '#3fa68c', '#46566b', '#f2a7b5']),
+               A.ctl.toggle('steam', 'Steam', true), A.ctl.size(85, 115), A.ctl.tilt(0, -10, 10)],
+    build: function (o) {
+      var s = 1.16 * o.size / 100, F = A.frame(220, 338, -o.tilt, s), k = F.k;
+      var c = o.colour, ink = A.inkOf(c), kids = [];
+      var handleD = 'M ' + k(-23, -13) + ' C ' + k(-52, -18, -52, 20, -21, 15);
+      kids.push(A.tube(handleD, c, 6.4, ink, 'handle'));
+      var bodyD = 'M ' + k(-27, -26) + ' L ' + k(-22.5, 25) + ' Q ' + k(0, 34, 22.5, 25) + ' L ' + k(27, -26) + ' Z';
+      kids.push(path(bodyD, { fill: c, stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'body' }));
+      kids.push(path('M ' + k(-27, -26) + ' L ' + k(-22.5, 25) + ' Q ' + k(-16, 28.2, -9, 29.4) + ' L ' + k(-12.5, -26) + ' Z', { fill: '#000000', 'fill-opacity': 0.1 }, { id: 'body-shade' }));
+      kids.push(path('M ' + k(16, -15) + ' L ' + k(14.2, 19), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.4, 'stroke-width': 3.2, 'stroke-linecap': 'round' }, { id: 'body-glint' }));
+      kids.push(ellipse(0, -26 * s, 27 * s, 7.4 * s, { fill: A.lighten(c, 0.3), stroke: ink, 'stroke-width': 3.2 }, { id: 'rim' }));
+      kids.push(ellipse(0, -25.2 * s, 21.4 * s, 4.7 * s, { fill: '#5b3a24' }, { id: 'coffee' }));
+      kids.push(path('M ' + k(-13, -25.6) + ' Q ' + k(-4, -22.6, 8, -23.4), { fill: 'none', stroke: '#8a6142', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, { id: 'coffee-glint' }));
+      if (o.steam) {
+        kids.push(g({ id: 'steam', style: { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.85, 'stroke-width': 3.8, 'stroke-linecap': 'round' } }, [
+          path('M ' + k(-8, -39) + ' C ' + k(-15, -47, -1, -52, -8, -62), null),
+          path('M ' + k(8, -42) + ' C ' + k(1, -50, 15, -56, 8, -67), null)]));
+      }
+      var tip = F.W(-39, 3);
+      return {
+        prop: [g({ id: 'coffee-mug', transform: F.tf }, kids)],
+        silhouette: [path(bodyD, { 'stroke-width': 3.2 }, { transform: F.tf }), ellipse(0, -26 * s, 27 * s, 7.4 * s, { 'stroke-width': 3.2 }, { transform: F.tf }),
+                     path(handleD, { fill: 'none', 'stroke-width': 9.2 }, { transform: F.tf })],
+        hands: { near: { base: [tip[0] - 35, tip[1] - 13], tip: tip, width: 19.5 }, far: 'rest' },
+        look: F.W(0, -28)
+      };
+    }
+  });
+
+  // ---------------------------------------------------------------- book
+  A.addProp({
+    id: 'book', name: 'Book', group: 'Everyday', article: 'a',
+    controls: [A.ctl.colour('Cover colour', ['#c8463c', '#3f7f5f', '#3b5b92', '#7a5aa6', '#e0a23a', '#35393f']), A.ctl.size(85, 115), A.ctl.tilt(4, -10, 12)],
+    build: function (o) {
+      var s = 1.1 * o.size / 100, F = A.frame(206, 344, -o.tilt, s), k = F.k;
+      var c = o.colour, ink = A.inkOf(c), kids = [];
+      function poly(pts) { return 'M ' + pts.map(function (p) { return k(p[0], p[1]); }).join(' L ') + ' Z'; }
+      // page block peeking over the top of the covers
+      var pg = { fill: '#fbf6e6', stroke: SLATE, 'stroke-width': 1.5, 'stroke-linejoin': 'round' };
+      kids.push(path(poly([[-64, -40.5], [-3, -46.5], [-3, -52.5], [-61.5, -46.6]]), pg, { id: 'pages-left' }));
+      kids.push(path(poly([[3, -46.5], [60, -41.5], [57.6, -47.6], [3, -52.5]]), pg, { id: 'pages-right' }));
+      kids.push(path('M ' + k(-62, -43.6) + ' L ' + k(-3, -49.5) + ' M ' + k(3, -49.5) + ' L ' + k(58.6, -44.6), { fill: 'none', stroke: '#c9c1a8', 'stroke-width': 0.9 }, { id: 'page-lines' }));
+      var leftD = poly([[-66, -38], [-2, -44], [-2, 40], [-66, 47]]), rightD = poly([[2, -44], [62, -39], [62, 46], [2, 40]]);
+      kids.push(path(leftD, { fill: A.darken(c, 0.1), stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'cover-back' }));
+      kids.push(path(rightD, { fill: c, stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'cover-front' }));
+      kids.push(path(poly([[-4.2, -44.6], [4.2, -44.6], [4.2, 40.6], [-4.2, 40.6]]), { fill: A.darken(c, 0.22), stroke: ink, 'stroke-width': 2.2, 'stroke-linejoin': 'round' }, { id: 'spine' }));
+      kids.push(path('M ' + k(-4.2, -31) + ' H ' + k(4.2) + ' M ' + k(-4.2, 27) + ' H ' + k(4.2), { fill: 'none', stroke: A.lighten(c, 0.45), 'stroke-width': 1.6 }, { id: 'spine-bands' }));
+      // front cover: title plate with two lines standing in for text, and a small emblem
+      kids.push(path(poly([[12, -29], [52, -25.6], [52, -5.6], [12, -8]]), { fill: '#f6efd9', stroke: ink, 'stroke-width': 1.5, 'stroke-linejoin': 'round' }, { id: 'title-plate' }));
+      kids.push(path('M ' + k(18, -22) + ' L ' + k(46, -19.6) + ' M ' + k(18, -15) + ' L ' + k(37, -13.6), { fill: 'none', stroke: ink, 'stroke-width': 2.2, 'stroke-linecap': 'round' }, { id: 'title' }));
+      kids.push(circle(32 * s, 19 * s, 7.5 * s, { fill: A.lighten(c, 0.32), stroke: ink, 'stroke-width': 1.5 }, { id: 'emblem' }));
+      kids.push(path('M ' + k(8, -39) + ' L ' + k(56, -35) + ' M ' + k(8, 36) + ' L ' + k(56, 41), { fill: 'none', stroke: A.lighten(c, 0.3), 'stroke-width': 1.3 }, { id: 'cover-rules' }));
+      // back cover: a few lines of blurb
+      var blurb = [];
+      [-22, -14, -6, 2].forEach(function (y, i) { blurb.push(path('M ' + k(-56, y + 1.6) + ' L ' + k(i === 3 ? -34 : -14, y - (i === 3 ? 0.4 : 2.3)), null)); });
+      kids.push(g({ id: 'blurb', style: { fill: 'none', stroke: A.lighten(c, 0.28), 'stroke-width': 2, 'stroke-linecap': 'round' } }, blurb));
+
+      var nearTip = F.W(-53, 12), farTip = F.W(51, 12);
+      return {
+        prop: [g({ id: 'book', transform: F.tf }, kids)],
+        silhouette: [path(leftD, { 'stroke-width': 3.2 }, { transform: F.tf }), path(rightD, { 'stroke-width': 3.2 }, { transform: F.tf })],
+        hands: {
+          near: { base: [nearTip[0] - 37, nearTip[1] - 6], tip: nearTip, width: 19.5 },
+          far: { base: [farTip[0] + 36, farTip[1] - 5], tip: farTip, width: 18.5, flip: true }
+        },
+        look: F.W(0, -6)
+      };
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+/* Painting: a palette held on the thumb, a brush raised in the other hand, and a beret. */
+(function (root) {
+  'use strict';
+  var A = root.GopherGen || require('./engine.js');
+  var n = A.n, nums = A.nums, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse;
+
+  // top edge of the gopher's head fill, sampled every 10 units of x (from the base drawing's torso path)
+  var HEAD_TOP = { 90: 65.2, 100: 59.6, 110: 54.8, 120: 50.8, 130: 47.7, 140: 45.8, 150: 44.4, 160: 44.1, 170: 44.1, 180: 44.2,
+                   190: 44.5, 200: 44.9, 210: 45.6, 220: 46.4, 230: 47.7, 240: 49.4, 250: 51 };
+  function headTop(x) {
+    var a = Math.floor(x / 10) * 10, b = a + 10, ya = HEAD_TOP[a], yb = HEAD_TOP[b];
+    return ya + (yb - ya) * (x - a) / 10;
+  }
+  /** a soft irregular blob of paint around (x, y) */
+  function blob(x, y, r, seed) {
+    var pts = [], m = 7;
+    for (var i = 0; i < m; i++) {
+      var a = i / m * Math.PI * 2, rr = r * (1 + 0.16 * Math.sin(seed * 3.1 + i * 2.3));
+      pts.push([x + rr * Math.cos(a), y + rr * 0.8 * Math.sin(a)]);
+    }
+    var d = 'M ' + nums((pts[0][0] + pts[m - 1][0]) / 2, (pts[0][1] + pts[m - 1][1]) / 2);
+    for (i = 0; i < m; i++) {
+      var p = pts[i], q = pts[(i + 1) % m];
+      d += ' Q ' + nums(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+    }
+    return d + ' Z';
+  }
+
+  A.addProp({
+    id: 'painting', name: 'Painting', titleName: 'paintbrush and palette', group: 'Everyday', article: 'a',
+    controls: [A.ctl.colour('Paint colour', ['#3b82c4', '#d9483b', '#f2c53d', '#3fa68c', '#7a5aa6', '#f08a3c']),
+               A.ctl.toggle('beret', 'Beret', true), A.ctl.toggle('smudge', 'Paint on the cheek', true), A.ctl.size(85, 115), A.ctl.tilt(8, -10, 24)],
+    build: function (o) {
+      var s = 1.12 * o.size / 100, F = A.frame(244, 356, -o.tilt, s), k = F.k, paint = o.colour;
+      var WOOD = '#dcb07a', WOOD_INK = '#8a5f36';
+      // ---- palette: kidney shape with a thumb hole; the hole is a second subpath cut out with evenodd
+      var outer = 'M ' + k(-54, -4) + ' C ' + k(-56, -26, -34, -37, -6, -36) + ' C ' + k(22, -35, 48, -30, 56, -15) +
+        ' C ' + k(60, -7, 56, -2, 50, -3) + ' C ' + k(43, -4, 41, 5, 47, 9) + ' C ' + k(56, 14, 57, 24, 47, 31) +
+        ' C ' + k(34, 40, 6, 39, -16, 35) + ' C ' + k(-40, 31, -52, 16, -54, -4) + ' Z';
+      var hx = 33, hy = 2, hr = 6.4;
+      var hole = ' M ' + k(hx + hr, hy) + ' A ' + k(hr, hr * 0.86) + ' 0 1 0 ' + k(hx - hr, hy) + ' A ' + k(hr, hr * 0.86) + ' 0 1 0 ' + k(hx + hr, hy) + ' Z';
+      var kids = [];
+      kids.push(path(outer + hole, { fill: WOOD, stroke: WOOD_INK, 'stroke-width': 2.8, 'stroke-linejoin': 'round' }, { id: 'palette', 'fill-rule': 'evenodd' }));
+      kids.push(path('M ' + k(-44, 14) + ' C ' + k(-30, 30, 8, 33, 30, 28) + ' C ' + k(10, 38, -36, 32, -44, 14) + ' Z', { fill: '#000000', 'fill-opacity': 0.08 }, { id: 'palette-shade' }));
+      kids.push(g({ id: 'palette-grain', style: { fill: 'none', stroke: WOOD_INK, 'stroke-opacity': 0.22, 'stroke-width': 1.1, 'stroke-linecap': 'round' } }, [
+        path('M ' + k(-40, -20) + ' C ' + k(-20, -27, 14, -27, 40, -20), null), path('M ' + k(-46, 2) + ' C ' + k(-26, -6, 0, -8, 20, -6), null),
+        path('M ' + k(-36, 22) + ' C ' + k(-16, 26, 10, 27, 28, 22), null)]));
+      // paint: one big dab in the chosen colour, the rest fixed
+      var dabs = [['#d9483b', -38, -12, 7.5], ['#f2c53d', -20, -25, 7], ['#3fa68c', 2, -27, 6.8], ['#7a5aa6', 24, -21, 6.2],
+                  ['#fbfaf5', -40, 12, 6.8], [paint, -16, 18, 10.5], ['#f08a3c', 10, 21, 6.6]];
+      var dk = dabs.map(function (d, i) {
+        return g(null, [path(blob(d[1] * s, d[2] * s, d[3] * s, i + 1), { fill: d[0], stroke: A.inkOf(d[0]), 'stroke-width': 1.3 }),
+          ellipse((d[1] - d[3] * 0.3) * s, (d[2] - d[3] * 0.32) * s, d[3] * 0.28 * s, d[3] * 0.16 * s, { fill: '#ffffff', 'fill-opacity': 0.55 })]);
+      });
+      kids.push(g({ id: 'paint' }, dk));
+      kids.push(path('M ' + k(-22, 14) + ' q ' + k(6, 6, 13, 2), { fill: 'none', stroke: A.lighten(paint, 0.45), 'stroke-width': 1.6, 'stroke-linecap': 'round' }, { id: 'paint-swirl' }));
+
+      // ---- brush, in world coordinates: gripped at the near hand's tip, raised up and to the left
+      var grip = [135, 284], dir = [-0.45, -0.893], L = 120 * s, back = 36 * s;
+      var butt = [grip[0] - dir[0] * back, grip[1] - dir[1] * back];
+      var deg = Math.atan2(dir[1], dir[0]) * 180 / Math.PI;
+      var bk = function () { return Array.prototype.map.call(arguments, function (v) { return n(v * L / 118); }).join(' '); };
+      var handleD = 'M ' + bk(0, -2.2) + ' Q ' + bk(-2.6, 0, 0, 2.2) + ' L ' + bk(66, 3.4) + ' L ' + bk(66, -3.4) + ' Z';
+      var brush = g({ id: 'brush', transform: 'translate(' + n(butt[0]) + ',' + n(butt[1]) + ') rotate(' + n(deg) + ')' }, [
+        path(handleD, { fill: '#a33a32', stroke: '#5b1f1b', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }, { id: 'brush-handle' }),
+        path('M ' + bk(6, -1) + ' L ' + bk(60, -2), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.3, 'stroke-width': 1.2, 'stroke-linecap': 'round' }),
+        path('M ' + bk(66, -3.6) + ' L ' + bk(84, -3) + ' L ' + bk(84, 3) + ' L ' + bk(66, 3.6) + ' Z', { fill: '#c4cbd2', stroke: '#5c6670', 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, { id: 'brush-ferrule' }),
+        path('M ' + bk(84, -3.1) + ' C ' + bk(96, -4.6, 106, -2.4, 112, 0) + ' C ' + bk(106, 2.4, 96, 4.6, 84, 3.1) + ' Z', { fill: '#5a4636', stroke: '#2e231b', 'stroke-width': 1.2, 'stroke-linejoin': 'round' }, { id: 'brush-bristles' }),
+        path('M ' + bk(98, -3.1) + ' C ' + bk(104, -2.6, 109, -1.3, 112, 0) + ' C ' + bk(109, 1.3, 104, 2.6, 98, 3.1) + ' Q ' + bk(96, 0, 98, -3.1) + ' Z', { fill: paint, stroke: A.inkOf(paint), 'stroke-width': 1 }, { id: 'brush-paint' })]);
+
+      // ---- beret: band hugging the head, a puffed crown leaning left, and a little stalk
+      var top = [];
+      if (o.beret) {
+        var red = '#b83a33', ink = A.inkOf(red), x0 = 112, x1 = 232, pts = [], x;
+        for (x = x1; x >= x0; x -= 8) pts.push([x, headTop(x) + 5]);
+        var band = pts.map(function (p, i) { return (i ? 'L ' : '') + nums(p[0], p[1]); }).join(' ');
+        var crown = 'M ' + band + ' C ' + nums(98, 52, 92, 24, 130, 15) + ' C ' + nums(164, 6, 214, 7, 236, 24) +
+          ' C ' + nums(247, 33, 242, 47, 232, headTop(232) + 5) + ' Z';
+        var bandLine = 'M ' + nums(x0 + 2, headTop(x0 + 2) + 2.5) + ' ' + pts.slice().reverse().map(function (p) { return 'L ' + nums(p[0], p[1] - 2.5); }).join(' ');
+        top.push(g({ id: 'beret' }, [
+          path(crown, { fill: red, stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }),
+          path('M ' + nums(104, 40) + ' C ' + nums(110, 24, 132, 18, 152, 20) + ' C ' + nums(128, 26, 116, 40, 114, 50) + ' Z', { fill: '#000000', 'fill-opacity': 0.12 }),
+          path('M ' + nums(178, 15) + ' C ' + nums(196, 13, 214, 17, 224, 25), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.35, 'stroke-width': 3, 'stroke-linecap': 'round' }),
+          path(bandLine, { fill: 'none', stroke: A.darken(red, 0.3), 'stroke-width': 4.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+          path('M ' + nums(166, 11) + ' q ' + nums(1, -7, 6, -9), { fill: 'none', stroke: ink, 'stroke-width': 3.2, 'stroke-linecap': 'round' })]));
+      }
+
+      if (o.smudge) {        // a swipe of the brush's paint on the near cheek, under the eye
+        top.unshift(g({ id: 'paint-smudge' }, [
+          path('M ' + nums(198, 257) + ' C ' + nums(203, 249, 218, 247, 227, 251) + ' C ' + nums(232, 254, 230, 260, 224, 260) +
+            ' C ' + nums(216, 260, 210, 258, 205, 261) + ' C ' + nums(199, 264, 195, 262, 198, 257) + ' Z', { fill: paint, 'fill-opacity': 0.8 }),
+          circle(236, 256, 2.2, { fill: paint, 'fill-opacity': 0.8 })]));
+      }
+      var holeW = F.W(hx, hy);
+      return {
+        prop: [g({ id: 'palette-group', transform: F.tf }, kids), brush],
+        top: top,
+        silhouette: [path(outer + hole, { 'stroke-width': 2.8 }, { transform: F.tf, 'fill-rule': 'evenodd' }),
+                     path(handleD, { 'stroke-width': 1.6 }, { transform: 'translate(' + n(butt[0]) + ',' + n(butt[1]) + ') rotate(' + n(deg) + ')' })],
+        hands: {
+          near: { base: [167, 302], tip: [grip[0] - 1.5, grip[1] - 1], width: 19 },
+          far: { base: [holeW[0] + 36, holeW[1] + 3], tip: [holeW[0] - 1, holeW[1]], width: 18.5, flip: true }
+        },
+        look: [butt[0] + dir[0] * 104 * L / 118, butt[1] + dir[1] * 104 * L / 118]
+      };
+    }
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>
+(function () {
+  'use strict';
+  var G = window.GopherGen, d = document;
+  function $(id) { return d.getElementById(id); }
+  function h(tag, attrs, kids) {
+    var e = d.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'class') e.className = attrs[k];
+      else e.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { e.appendChild(c); });
+    return e;
+  }
+
+  var BGS = ['mat', 'night', 'checks'], PNG = [1, 2, 4];
+  var thumbs = [];
+  var state = { prop: G.props[0].id, opts: {}, bg: 'mat', png: 2 };
+  var current = null, queued = 0, downloads = null, extents = {};
+  var inViewer = !!(window.claude && typeof window.claude.use === 'function');
+
+  function optsFor(id) { return state.opts[id] || (state.opts[id] = G.defaults(id)); }
+  function say(text) { $('status').textContent = text || ''; }
+
+  // ---------------------------------------------------------------- picker
+  function buildPicker() {
+    var box = $('picker');
+    thumbs.forEach(function (u) { URL.revokeObjectURL(u); });
+    thumbs = [];
+    box.textContent = '';
+    // groups, in the order the prop files introduce them
+    var groups = G.props.reduce(function (list, p) { if (list.indexOf(p.group) < 0) list.push(p.group); return list; }, []);
+    groups.forEach(function (grp) {
+      box.appendChild(h('div', { 'class': 'group-label', text: grp }));
+      var grid = h('div', { 'class': 'props', role: 'group', 'aria-label': grp });
+      G.props.filter(function (p) { return p.group === grp; }).forEach(function (p) {
+        var img = h('img', { alt: '', width: '96', height: '96', decoding: 'async' });
+        try { img.src = URL.createObjectURL(new Blob([G.build(p.id, {}).svg], { type: 'image/svg+xml' })); thumbs.push(img.src); } catch (e) { /* card still shows its name */ }
+        var b = h('button', { type: 'button', 'class': 'prop', id: 'prop-' + p.id, 'aria-pressed': 'false' }, [img, h('span', { text: p.name })]);
+        b.addEventListener('click', function () { select(p.id, true); });
+        grid.appendChild(b);
+      });
+      box.appendChild(grid);
+    });
+  }
+
+  // ---------------------------------------------------------------- controls for the chosen prop
+  function fmt(c, v) { return c.type === 'range' ? v + (c.unit || '') : String(v); }
+  function buildControls() {
+    var def = G.get(state.prop), o = optsFor(state.prop), box = $('controls');
+    box.textContent = '';
+    def.controls.forEach(function (c) {
+      var id = 'ctl-' + c.key, out, field;
+      if (c.type === 'colour') {
+        out = h('output', { 'class': 'val', id: id + '-val', text: o[c.key] });
+        var row = h('div', { 'class': 'swatches', role: 'group', 'aria-labelledby': id + '-label' });
+        var picker = h('input', { type: 'color', id: id, value: o[c.key], 'aria-label': 'Custom ' + c.label.toLowerCase() });
+        var mark = function () {
+          Array.prototype.forEach.call(row.querySelectorAll('button.swatch'), function (b) {
+            b.setAttribute('aria-pressed', String(b.getAttribute('data-c') === o[c.key]));
+          });
+          out.textContent = o[c.key];
+          picker.value = o[c.key];
+        };
+        c.swatches.forEach(function (sw, i) {
+          var b = h('button', { type: 'button', 'class': 'swatch', id: id + '-s' + i, 'data-c': sw, 'aria-label': c.label + ' ' + sw, style: '--c:' + sw });
+          b.addEventListener('click', function () { o[c.key] = sw; mark(); render(); });
+          row.appendChild(b);
+        });
+        picker.addEventListener('input', function () { if (G.isHex(picker.value)) { o[c.key] = picker.value.toLowerCase(); mark(); render(); } });
+        row.appendChild(h('label', { 'class': 'swatch custom', title: 'Custom colour' }, [picker]));
+        field = h('div', { 'class': 'field' }, [h('span', { 'class': 'field-label', id: id + '-label', text: c.label }), out, row]);
+        mark();
+      } else if (c.type === 'range') {
+        out = h('output', { 'class': 'val', id: id + '-val', 'for': id, text: fmt(c, o[c.key]) });
+        var r = h('input', { type: 'range', id: id, min: c.min, max: c.max, step: c.step || 1, value: o[c.key] });
+        r.addEventListener('input', function () { o[c.key] = Number(r.value); out.textContent = fmt(c, o[c.key]); render(); });
+        field = h('div', { 'class': 'field' }, [h('label', { 'class': 'field-label', 'for': id, text: c.label }), out, r]);
+      } else if (c.type === 'choice') {
+        var group = h('div', { 'class': 'choices', role: 'group', 'aria-labelledby': id + '-label' });
+        var markChoice = function () {
+          Array.prototype.forEach.call(group.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === o[c.key])); });
+        };
+        c.choices.forEach(function (ch) {
+          var b = h('button', { type: 'button', id: id + '-' + ch.value, 'data-v': ch.value, text: ch.label });
+          b.addEventListener('click', function () { o[c.key] = ch.value; markChoice(); render(); });
+          group.appendChild(b);
+        });
+        field = h('div', { 'class': 'field' + (c.key === 'look' ? ' face' : '') }, [h('span', { 'class': 'field-label', id: id + '-label', text: c.label }), group]);
+        markChoice();
+      } else {
+        var cb = h('input', { type: 'checkbox', id: id });
+        cb.checked = !!o[c.key];
+        cb.addEventListener('change', function () { o[c.key] = cb.checked; render(); });
+        field = h('label', { 'class': 'toggle', 'for': id }, [cb, h('span', { 'class': 'field-label', text: c.label })]);
+      }
+      box.appendChild(field);
+    });
+  }
+
+  // ---------------------------------------------------------------- stage
+  function draw(hop) {
+    queued = 0;
+    current = G.build(state.prop, optsFor(state.prop));
+    var vb = current.viewBox, art = $('art'), ab = $('artboard');
+    // engine output, every option sanitised before it is drawn; ids are prefixed so they cannot clash with the page's own or with the #prop hash
+    art.innerHTML = current.inner.replace(/ id="/g, ' id="g-').replace(/url\(#/g, 'url(#g-');
+    ab.setAttribute('x', vb[0]); ab.setAttribute('y', vb[1]); ab.setAttribute('width', vb[2]); ab.setAttribute('height', vb[3]);
+    $('stage-svg').setAttribute('aria-label', current.title);
+    $('art-title').textContent = current.title;
+    var kb = Math.round(new Blob([current.svg]).size / 102.4) / 10;
+    $('ro-size').textContent = Math.round(vb[2]) + ' × ' + Math.round(vb[3]) + ' units';
+    $('ro-layers').textContent = ' · ' + current.layers + ' layers';
+    $('ro-bytes').textContent = ' · ' + kb + ' kB';
+    var sel = $('png-size');
+    PNG.forEach(function (k, i) { sel.options[i].textContent = Math.round(vb[2] * k) + ' × ' + Math.round(vb[3] * k) + ' px'; });
+    if ($('source').open) $('source-text').value = current.svg;
+    if (hop) {
+      art.classList.remove('hop');
+      art.getBoundingClientRect();
+      art.classList.add('hop');
+    }
+  }
+  function render() { if (!queued) queued = requestAnimationFrame(function () { draw(false); }); }
+
+  function select(id, hop) {
+    if (!G.get(id)) return;
+    state.prop = id;
+    G.props.forEach(function (p) { $('prop-' + p.id).setAttribute('aria-pressed', String(p.id === id)); });
+    var ex = extents[id] || (extents[id] = G.extent(id));
+    $('stage-svg').setAttribute('viewBox', ex.map(function (v) { return Math.round(v * 100) / 100; }).join(' '));
+    buildControls();
+    if (queued) { cancelAnimationFrame(queued); queued = 0; }
+    draw(hop);
+    say('');
+    try { if (location.hash !== '#' + id) location.replace('#' + id); } catch (e) { /* the hash is a convenience */ }
+  }
+
+  function setBackdrop(bg) {
+    state.bg = BGS.indexOf(bg) >= 0 ? bg : 'mat';
+    $('stage').setAttribute('data-bg', state.bg);
+    BGS.forEach(function (b) { $('bg-' + b).setAttribute('aria-pressed', String(b === state.bg)); });
+  }
+
+  function shuffle() {
+    var others = G.props.filter(function (p) { return p.id !== state.prop; });
+    var p = others[Math.floor(Math.random() * others.length)], o = {};
+    p.controls.forEach(function (c) {
+      if (c.type === 'colour') o[c.key] = c.swatches[Math.floor(Math.random() * c.swatches.length)];
+      else if (c.type === 'range') o[c.key] = Math.round(c.min + Math.random() * (c.max - c.min));
+      else if (c.type === 'choice') o[c.key] = Math.random() < 0.6 ? c.def : c.choices[Math.floor(Math.random() * c.choices.length)].value;
+      else o[c.key] = Math.random() < 0.7;
+    });
+    state.opts[p.id] = G.sanitise(p.id, o);
+    select(p.id, true);
+  }
+
+  // ---------------------------------------------------------------- export
+  function fileName(ext) { return 'gopher-' + current.id + '.' + ext; }
+  function reason(err) {
+    var code = err && err.code;
+    if (code === 'declined') return 'Nothing saved: the download was cancelled.';
+    if (code === 'rate_limited') return 'A save prompt is already open. Answer it, then try again.';
+    if (code === 'host_unavailable') return 'This app cannot save files. Open the page in a browser, or copy the SVG.';
+    if (code === 'too_large') return 'That file is too large to save here. Pick a smaller PNG size.';
+    return 'Saving did not work here. Copy the SVG instead.';
+  }
+  function viewerDownloads() {
+    if (downloads) return Promise.resolve(downloads);
+    if (!(window.claude && typeof window.claude.use === 'function')) return Promise.resolve(null);
+    return window.claude.use('downloads').then(function (ns) { downloads = ns; return ns; }, function () { return null; });
+  }
+  function save(name, data) {
+    return viewerDownloads().then(function (ns) {
+      if (ns) {
+        return ns.save({ filename: name, data: data }).then(function () { say('Saved ' + name + '.'); }, function (err) { say(reason(err)); });
+      }
+      if (window.claude) { say('Saving files is not available in this view. Copy the SVG instead.'); return; }
+      // opened as a plain file outside the viewer: an ordinary download works
+      var blob = data instanceof Blob ? data : new Blob([data], { type: 'image/svg+xml' });
+      var a = h('a', { href: URL.createObjectURL(blob), download: name });
+      d.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      say('Saved ' + name + '.');
+    });
+  }
+  function pngBlob(svg, vb, k) {
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var c = d.createElement('canvas');
+          c.width = Math.round(vb[2] * k); c.height = Math.round(vb[3] * k);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (b) { if (b) resolve(b); else reject(new Error('empty')); }, 'image/png');
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { reject(new Error('draw')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  function showSaving(on) {
+    $('dl-svg').hidden = !on; $('dl-png').hidden = !on; $('png-field').hidden = !on;
+    $('copy-svg').classList.toggle('primary', !on);
+  }
+
+  // ---------------------------------------------------------------- your own prop files
+  // Each file is a script that calls GopherGen.addProp, like src/props-*.js. Files are kept in this browser only.
+  var OWN_KEY = 'gopher-prop-shop:own-props', own = [];
+  function ownSay(text) { $('own-status').textContent = text || ''; }
+  function runPropFile(name, text) {
+    var before = G.props.map(function (p) { return p.id; });
+    try {
+      (new Function(text + '\n//# sourceURL=' + name.replace(/[^\w.-]/g, '_')))();
+    } catch (e) {
+      return { error: (e && e.name === 'EvalError') ? 'this page is not allowed to run scripts from files here' : String((e && e.message) || e) };
+    }
+    return { ids: G.props.map(function (p) { return p.id; }).filter(function (id) { return before.indexOf(id) < 0; }) };
+  }
+  function keepOwn() {
+    try { localStorage.setItem(OWN_KEY, JSON.stringify(own.map(function (f) { return { name: f.name, text: f.text }; }))); }
+    catch (e) { ownSay('This browser would not keep the file, so it will be gone after a reload.'); }
+  }
+  function forget(file) {
+    file.ids.forEach(function (id) { G.removeProp(id); delete extents[id]; });
+    own.splice(own.indexOf(file), 1);
+  }
+  function listOwn() {
+    var ul = $('own-list');
+    ul.textContent = '';
+    own.forEach(function (f) {
+      var rm = h('button', { type: 'button', 'class': 'btn small', text: 'Remove' });
+      rm.setAttribute('aria-label', 'Remove ' + f.name);
+      rm.addEventListener('click', function () {
+        forget(f); keepOwn(); listOwn(); buildPicker();
+        select(G.get(state.prop) ? state.prop : G.props[0].id, false);
+        ownSay('Removed ' + f.name + '.');
+      });
+      ul.appendChild(h('li', null, [h('span', null, [d.createTextNode(f.name + ' '),
+        h('small', { text: f.ids.length + (f.ids.length === 1 ? ' prop' : ' props') })]), rm]));
+    });
+  }
+  function loadSavedOwn() {
+    var saved = [];
+    try { saved = JSON.parse(localStorage.getItem(OWN_KEY) || '[]'); } catch (e) { saved = []; }
+    var failed = [];
+    (Array.isArray(saved) ? saved : []).forEach(function (f) {
+      if (!f || typeof f.name !== 'string' || typeof f.text !== 'string') return;
+      var r = runPropFile(f.name, f.text);
+      if (r.error) failed.push(f.name);
+      else own.push({ name: f.name, text: f.text, ids: r.ids });
+    });
+    listOwn();
+    if (failed.length) ownSay('Could not load ' + failed.join(', ') + ' again. Load the file once more, or remove it.');
+  }
+  function addOwn(fileObj) {
+    if (!fileObj) return;
+    if (fileObj.size > 2 * 1024 * 1024) { ownSay(fileObj.name + ' is too large for a prop file.'); return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var text = String(reader.result || '');
+      own.filter(function (f) { return f.name === fileObj.name; }).forEach(forget);    // loading a file again replaces it
+      var r = runPropFile(fileObj.name, text);
+      if (r.error) { ownSay('Could not load ' + fileObj.name + ': ' + r.error + '.'); buildPicker(); return; }
+      if (!r.ids.length) { ownSay(fileObj.name + ' did not add any props.'); return; }
+      own.push({ name: fileObj.name, text: text, ids: r.ids });
+      keepOwn(); listOwn(); buildPicker();
+      select(r.ids[0], true);
+      ownSay('Added ' + r.ids.length + (r.ids.length === 1 ? ' prop' : ' props') + ' from ' + fileObj.name + '.');
+    };
+    reader.onerror = function () { ownSay('Could not read ' + fileObj.name + '.'); };
+    reader.readAsText(fileObj);
+  }
+
+  // ---------------------------------------------------------------- start
+  function start(saved) {
+    loadSavedOwn();
+    saved = saved || {};
+    if (saved.opts) Object.keys(saved.opts).forEach(function (id) { if (G.get(id)) state.opts[id] = G.sanitise(id, saved.opts[id]); });
+    if (G.get(saved.prop)) state.prop = saved.prop;
+    if (PNG.indexOf(saved.png) >= 0) state.png = saved.png;
+    var fromHash = (location.hash || '').slice(1);
+    if (G.get(fromHash)) state.prop = fromHash;
+
+    showSaving(false);
+    buildPicker();
+    var sel = $('png-size');
+    PNG.forEach(function (k) { sel.appendChild(h('option', { value: k })); });
+    sel.value = String(state.png);
+    sel.addEventListener('change', function () { state.png = Number(sel.value); });
+    setBackdrop(saved.bg);
+    select(state.prop, false);
+
+    BGS.forEach(function (b) { $('bg-' + b).addEventListener('click', function () { setBackdrop(b); }); });
+    $('own-file').addEventListener('change', function (e) { addOwn(e.target.files && e.target.files[0]); e.target.value = ''; });
+    $('shuffle').addEventListener('click', shuffle);
+    $('reset').addEventListener('click', function () { state.opts[state.prop] = G.defaults(state.prop); buildControls(); render(); });
+    $('dl-svg').addEventListener('click', function () { save(fileName('svg'), current.svg); });
+    $('dl-png').addEventListener('click', function () {
+      var name = fileName('png');
+      say('Drawing the PNG…');
+      pngBlob(current.svg, current.viewBox, state.png).then(function (b) { return save(name, b); }, function () {
+        say('This browser could not turn the SVG into a PNG. Download the SVG instead.');
+      });
+    });
+    $('copy-svg').addEventListener('click', function () {
+      var text = current.svg, done = function () { say('Copied the SVG for ' + current.title.toLowerCase() + '.'); };
+      var fallback = function () {
+        var src = $('source'), ta = $('source-text');
+        src.open = true; ta.value = text; ta.focus(); ta.select();
+        say('Copying is blocked here. The SVG source is selected below: press Ctrl+C or Cmd+C.');
+      };
+      try { navigator.clipboard.writeText(text).then(done, fallback); } catch (e) { fallback(); }
+    });
+    $('source').addEventListener('toggle', function () { if ($('source').open && current) $('source-text').value = current.svg; });
+    window.addEventListener('hashchange', function () {
+      var id = (location.hash || '').slice(1);
+      if (G.get(id) && id !== state.prop) select(id, true);
+    });
+
+    if (inViewer) {
+      window.claude.use('downloads').then(function (ns) {
+        downloads = ns;
+        showSaving(!!ns);
+        $('save-hint').hidden = !!ns;
+      }, function () { $('save-hint').hidden = false; });
+    } else {
+      showSaving(true);
+    }
+  }
+
+  var hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(function () { return { prop: state.prop, opts: state.opts, bg: state.bg, png: state.png }; });
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+</script>
+</body>
+</html>
