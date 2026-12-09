@@ -9,7 +9,7 @@ Hand the Go gopher a prop, tune it, take the SVG.
   <img src="examples/microphone.svg" alt="Gopher with a microphone" width="190">
 </p>
 
-**Try it:** <https://dukepeet.github.io/gopher-prop-shop/>
+**Try it:** <https://dukepeet.github.io/gopher_prop_shop/>
 
 Or download [`index.html`](index.html) and open it in a browser. It is one self-contained file with no build step and no server.
 
