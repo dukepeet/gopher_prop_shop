@@ -6,6 +6,22 @@
 
   var METAL = '#c4cbd2', METAL_INK = '#5c6670', DARK = '#3b4048', DARK_INK = '#1f2226', SLATE = '#394655';
 
+  /** a music note, in the gopher's outline colour unless told otherwise: a quaver, or two beamed */
+  function musicNote(x, y, sc, deg, beamed, colour) {
+    var ink = colour || SLATE;
+    var parts = [ellipse(0, 0, 6, 4.3, { fill: ink }, { transform: 'rotate(-22)' }),
+                 path('M 5.2 -1.6 V -24', { fill: 'none', stroke: ink, 'stroke-width': 2.4, 'stroke-linecap': 'round' })];
+    if (beamed) {
+      parts.push(ellipse(16, -4, 6, 4.3, { fill: ink }, { transform: 'rotate(-22 16 -4)' }),
+                 path('M 21.2 -5.6 V -28', { fill: 'none', stroke: ink, 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+                 path('M 5.2 -24 L 21.2 -28 L 21.2 -23 L 5.2 -19 Z', { fill: ink, stroke: ink, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
+    } else {
+      parts.push(path('M 5.2 -24 C 12 -20 14 -14 10 -8', { fill: 'none', stroke: ink, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
+    }
+    return g({ transform: 'translate(' + n(x) + ',' + n(y) + ') rotate(' + n(deg) + ') scale(' + n(sc) + ')' }, parts);
+  }
+  A.musicNote = musicNote;
+
   // ---------------------------------------------------------------- snare drum
   function stick(id, butt, tip) {
     var dx = tip[0] - butt[0], dy = tip[1] - butt[1], L = Math.hypot(dx, dy), deg = Math.atan2(dy, dx) * 180 / Math.PI;
@@ -172,20 +188,8 @@
       // far hand wraps the handle from the gopher's right edge, at right angles to it
       if (o.notes) {        // two notes rising from the grille, in the gopher's outline colour
         var g0 = F.W(-8, -22);
-        var note = function (x, y, sc, deg, beamed) {
-          var parts = [ellipse(0, 0, 6, 4.3, { fill: SLATE }, { transform: 'rotate(-22)' }),
-                       path('M 5.2 -1.6 V -24', { fill: 'none', stroke: SLATE, 'stroke-width': 2.4, 'stroke-linecap': 'round' })];
-          if (beamed) {
-            parts.push(ellipse(16, -4, 6, 4.3, { fill: SLATE }, { transform: 'rotate(-22 16 -4)' }),
-                       path('M 21.2 -5.6 V -28', { fill: 'none', stroke: SLATE, 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
-                       path('M 5.2 -24 L 21.2 -28 L 21.2 -23 L 5.2 -19 Z', { fill: SLATE, stroke: SLATE, 'stroke-width': 1.2, 'stroke-linejoin': 'round' }));
-          } else {
-            parts.push(path('M 5.2 -24 C 12 -20 14 -14 10 -8', { fill: 'none', stroke: SLATE, 'stroke-width': 2.4, 'stroke-linecap': 'round' }));
-          }
-          return g({ transform: 'translate(' + n(x) + ',' + n(y) + ') rotate(' + n(deg) + ') scale(' + n(sc) + ')' }, parts);
-        };
         // they float off to the right, clear of the face
-        world.push(g({ id: 'music-notes' }, [note(g0[0] + 104, g0[1] + 18, 1.25, 12, false), note(g0[0] + 128, g0[1] - 34, 1.15, -6, true)]));
+        world.push(g({ id: 'music-notes' }, [musicNote(g0[0] + 104, g0[1] + 18, 1.25, 12, false), musicNote(g0[0] + 128, g0[1] - 34, 1.15, -6, true)]));
       }
       var G = F.W(55, 0), nx = Math.sin(a), ny = -Math.cos(a);     // unit normal pointing screen upper-right
       return {

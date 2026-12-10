@@ -1,13 +1,18 @@
 /* Gopher generator engine.
  *
- * Builds a layered SVG of the Go gopher holding a prop. Pure string work, no DOM, so the same file runs
- * in a page and in Node. The base gopher comes from GOPHER_BASE (see base-data.js); props register
- * themselves with GopherGen.addProp (see props.js).
+ * Builds a layered SVG of the Go gopher with a prop. Pure string work, no DOM, so the same file runs
+ * in a page and in Node. There are two base figures: the standing gopher, facing you (GOPHER_BASE, see
+ * base-data.js), and the seated gopher, seen from behind (GOPHER_BASE_SEATED, see base-seated.js). Props
+ * register themselves with GopherGen.addProp and say which figure they go with (props-*.js).
  */
 (function (root) {
   'use strict';
 
-  var BASE = root.GOPHER_BASE || (typeof require !== 'undefined' ? require('./base-data.js') : null);
+  var BASES = { standing: root.GOPHER_BASE || (typeof require !== 'undefined' ? require('./base-data.js') : null) };
+  var seated = root.GOPHER_BASE_SEATED;
+  if (!seated && typeof require !== 'undefined') { try { seated = require('./base-seated.js'); } catch (e) { seated = null; } }
+  if (seated) BASES.seated = seated;
+  var BASE = BASES.standing;         // the figure being drawn: build() switches it for each prop
   var MARGIN = 17.72;                // canvas margin used by the base drawing
   var PROP_SHADOW = [-4, 6];         // offset of the prop's cast shadow on the belly
   var HAND_SHADOW = [-2.6, 3.4];     // offset of the shadow under a hand
@@ -304,16 +309,24 @@
   function aimPupil(eye, target, amount) {
     var p0 = [eye.pupil[0], eye.pupil[1]], r = eye.pupil[2];
     if (!target) return p0;
-    var C = centroid(eye.white), A = [C[0] + 0.6 * (p0[0] - C[0]), C[1] + 0.6 * (p0[1] - C[1])];
+    // an elliptical pupil (an eye seen from the side) is worked out where it is a unit circle, then mapped back
+    var q = eye.pupilShape, toU = function (p) { return p; }, fromU = toU, white = eye.white, need = r + 2, hi = 120;
+    if (q) {
+      var det = q[0] * q[3] - q[1] * q[2];
+      toU = function (p) { return [(q[3] * p[0] - q[2] * p[1]) / det, (-q[1] * p[0] + q[0] * p[1]) / det]; };
+      fromU = function (p) { return [q[0] * p[0] + q[2] * p[1], q[1] * p[0] + q[3] * p[1]]; };
+      white = eye.white.map(toU); p0 = toU(p0); target = toU(target); need = 1.2; hi = 60;
+    }
+    var C = centroid(white), A = [C[0] + 0.6 * (p0[0] - C[0]), C[1] + 0.6 * (p0[1] - C[1])];
     var dx = target[0] - A[0], dy = target[1] - A[1], L = Math.hypot(dx, dy) || 1, u = [dx / L, dy / L];
-    var need = r + 2, lo = 0, hi = 120;
-    if (clearance(eye.white, A) < need) return p0;
+    var lo = 0;
+    if (clearance(white, A) < need) return fromU(p0);
     for (var i = 0; i < 24; i++) {
       var mid = (lo + hi) / 2;
-      if (clearance(eye.white, [A[0] + u[0] * mid, A[1] + u[1] * mid]) >= need) lo = mid; else hi = mid;
+      if (clearance(white, [A[0] + u[0] * mid, A[1] + u[1] * mid]) >= need) lo = mid; else hi = mid;
     }
     var t = lo * (amount === undefined ? 0.85 : amount);
-    return [A[0] + u[0] * t, A[1] + u[1] * t];
+    return fromU([A[0] + u[0] * t, A[1] + u[1] * t]);
   }
   /**
    * eyelids, as in the source's worried gopher (vector/science/mistake.svg): the top of each eye is cut off along a
@@ -341,7 +354,11 @@
   }
   function pupils(target) {
     return BASE.eyes.map(function (eye) {
-      var p = aimPupil(eye, target), r = eye.pupil[2], l = eye.light;
+      var p = aimPupil(eye, target), r = eye.pupil[2], l = eye.light, q = eye.pupilShape;
+      if (q) {
+        return g({ id: 'pupil-' + eye.name }, [
+          el('ellipse', { cx: '0', cy: '0', rx: '1', ry: '1', transform: matStr([q[0], q[1], q[2], q[3], p[0], p[1]]), style: { fill: BASE.pupilFill } })]);
+      }
       return g({ id: 'pupil-' + eye.name }, [
         circle(p[0], p[1], r, { fill: BASE.pupilFill }),
         circle(p[0] + l[0], p[1] + l[1], l[2], { fill: '#ffffff' })]);
@@ -351,11 +368,15 @@
   // ---------------------------------------------------------------- props registry
   var props = [], byId = {};
   /**
-   * def: { id, name, group, article, controls: [...], build(o, api) }
+   * def: { id, name, group, article, controls: [...], build(o, api), base }
+   * base is 'standing' (the default: the gopher faces you and holds the prop) or 'seated' (seen from behind,
+   * on a stool, at whatever the prop is: the prop is drawn behind the gopher).
    * build returns { prop: [nodes], back: [nodes], top: [nodes], silhouette: [shape nodes], defs: [nodes],
    *                 hands: { near: pose | 'rest', far: pose | 'rest' } }
-   * A pose is { base: [x, y], tip: [x, y], width, flip }. 'rest' keeps the base drawing's pose: the near hand
-   * on the belly, the far hand peeking out from behind the body.
+   * A pose is { base: [x, y], tip: [x, y], width, flip, behind }. 'rest' keeps the base drawing's pose: standing,
+   * the near hand on the belly and the far hand peeking out from behind the body; seated, the near hand reaching
+   * forward and the far hand out at its side. 'hidden' leaves a hand out (seated: hidden by the body anyway).
+   * behind: true draws the hand behind the body.
    */
   var FACE = [
     { key: 'look', label: 'Eyes', type: 'choice', def: 'prop', choices: [{ value: 'prop', label: 'On the prop' }, { value: 'you', label: 'At you' }] },
@@ -413,33 +434,82 @@
   function build(id, opts) {
     var def = byId[id];
     if (!def) throw new Error('unknown prop ' + id);
-    var o = sanitise(id, opts);
+    var o = sanitise(id, opts), prev = BASE, fig = def.base || 'standing';
+    if (!BASES[fig]) throw new Error('prop ' + id + ' needs the ' + fig + ' gopher, which is not loaded');
+    BASE = BASES[fig];
+    try { return compose(def, o); } finally { BASE = prev; }
+  }
+
+  function handMatrix(which, pose) {
+    if (pose === 'hidden') return null;
+    return pose === 'rest' ? BASE.paddles[which].rest : poseMatrix(which, pose);
+  }
+
+  function compose(def, o) {
     var res = def.build(o, api);
-    var T = BASE.layerTransform, L = BASE.layers;
     var hands = res.hands || {};
     var near = hands.near || 'rest', far = hands.far || 'rest';
-    var nearM = near === 'rest' ? BASE.paddles.near.rest : poseMatrix('near', near);
-    var farBehind = far === 'rest';
-    var farM = farBehind ? BASE.paddles.far.rest : poseMatrix('far', far);
+    var nearM = handMatrix('near', near), farM = handMatrix('far', far);
     var sil = res.silhouette || [];
+    var seatedFig = BASE.kind === 'seated';
 
-    var defs = [el('clipPath', { id: 'clip-torso' }, [el('path', { d: BASE.torsoClip.d, transform: BASE.torsoClip.transform })])];
-    defs.push(el('clipPath', { id: 'clip-surfaces' },
-      [el('path', { d: BASE.torsoClip.d, transform: BASE.torsoClip.transform })].concat(sil.map(bare))));
+    var torso = el('path', { d: BASE.torsoClip.d, transform: BASE.torsoClip.transform });
+    var defs = [el('clipPath', { id: 'clip-torso' }, [torso])];
+    // hand shadows fall on the belly and the prop (standing), or only on the prop (seated: the prop is behind)
+    defs.push(el('clipPath', { id: 'clip-surfaces' }, (seatedFig ? [] : [el('path', torso.attrs)]).concat(sil.map(bare))));
     (res.defs || []).forEach(function (d) { defs.push(d); });
 
     var look = o.look === 'you' ? null : (res.look || null);
     var lids = eyelids(o.mood, defs);
     var phones = !!res.headphones;
-    var nearG = handGroup('near', nearM, 'gopher-hand-near');
-    var farG = handGroup('far', farM, 'gopher-hand-far');
+    var nearG = nearM && handGroup('near', nearM, 'gopher-hand-near');
+    var farG = farM && handGroup('far', farM, 'gopher-hand-far');
+    var shadows = [];
+    if (farM && (seatedFig ? far !== 'rest' && !far.behind : far !== 'rest')) shadows.push(handShadow('far', farM, 'gopher-hand-far-shadow'));
+    if (nearM && !(near.behind)) shadows.push(handShadow('near', nearM, 'gopher-hand-near-shadow'));
+    var shadowG = shadows.length && (!seatedFig || sil.length)
+      ? g({ id: 'gopher-hand-shadows', style: { opacity: 0.1, fill: '#000000' }, 'clip-path': 'url(#clip-surfaces)' }, shadows) : null;
+    var layers = seatedFig ? seatedLayers(def, o, res, { near: near, far: far, nearG: nearG, farG: farG, shadowG: shadowG, look: look, lids: lids, phones: phones })
+      : standingLayers(def, o, res, { near: near, far: far, nearG: nearG, farG: farG, shadowG: shadowG, look: look, lids: lids, phones: phones });
+
+    // fit the canvas: base drawing, both hands, and everything the prop drew
+    var box = new Box();
+    box.add([BASE.bbox[0], BASE.bbox[1]]); box.add([BASE.bbox[2], BASE.bbox[3]]);
+    if (phones) ['backBox', 'frontBox'].forEach(function (k) { var b = BASE.headphones[k]; box.add([b[0], b[1]]); box.add([b[2], b[3]]); });
+    if (nearG) measure(nearG, IDENT, {}, box);
+    if (farG) measure(farG, IDENT, {}, box);
+    [res.back, res.prop, res.top].forEach(function (list) {
+      (list || []).forEach(function (nd) { measure(nd, IDENT, {}, box); });
+    });
+    (res.bbox || []).forEach(function (b) { box.add([b[0], b[1]]); box.add([b[2], b[3]]); });
+    var vb = [box.x0 - MARGIN, box.y0 - MARGIN, box.x1 - box.x0 + 2 * MARGIN, box.y1 - box.y0 + 2 * MARGIN];
+
+    var title = def.title || 'Gopher with ' + (def.article || 'a') + ' ' + (def.titleName || def.name.toLowerCase());
+    var svg = el('svg', {
+      xmlns: 'http://www.w3.org/2000/svg', 'xmlns:inkscape': 'http://www.inkscape.org/namespaces/inkscape',
+      viewBox: nums.apply(null, vb), width: n(vb[2]), height: n(vb[3])
+    }, [el('title', { text: title }), el('defs', null, defs)].concat(layers));
+    // the comment delimiters are assembled so this file can sit inside an inline script element
+    var out = ['<' + '!-- ' + title + '. Made with Gopher Prop Shop. Gopher artwork from github.com/egonelbre/gophers',
+               '     (' + (BASE.source || 'vector/party/music.svg') + ', CC0); the Go gopher was designed by Renee French. --' + '>'];
+    serialise(svg, 0, out);
+    // the same drawing without its root element, for embedding in a larger SVG
+    var inner = [];
+    [el('defs', null, defs)].concat(layers).forEach(function (nd) { serialise(nd, 0, inner); });
+    return { svg: out.join('\n') + '\n', inner: inner.join('\n'), viewBox: vb, title: title, options: o, id: def.id, layers: layers.length };
+  }
+
+  /** the standing gopher, facing you, holding the prop in front of its belly */
+  function standingLayers(def, o, res, h) {
+    var T = BASE.layerTransform, L = BASE.layers, sil = res.silhouette || [], lids = h.lids;
+    var farBehind = h.far === 'rest' || !!(h.far && h.far.behind);
     var layers = [];
-    if (phones) layers.push(layer('layer-headphones-back', 'headphones-back', null, [raw(BASE.headphones.back)]));
+    if (h.phones) layers.push(layer('layer-headphones-back', 'headphones-back', null, [raw(BASE.headphones.back)]));
     if (res.back && res.back.length) layers.push(layer('layer-prop-back', def.id + '-back', null, res.back));
     // the far hand at rest sits behind everything in the body layer; un-translate it there
     var bodyKids = [];
-    if (farBehind) {
-      bodyKids.push(g({ transform: 'translate(' + BASE.layerT[0] + ',' + BASE.layerT[1] + ')' }, [farG]));
+    if (farBehind && h.farG) {
+      bodyKids.push(g({ transform: 'translate(' + BASE.layerT[0] + ',' + BASE.layerT[1] + ')' }, [h.farG]));
     }
     bodyKids.push(raw(L.body));
     layers.push(layer('layer-gopher-body', 'gopher-body', { transform: T.body }, bodyKids));
@@ -448,7 +518,7 @@
       layers.push(layer('layer-prop-shadow', def.id + '-shadow', { style: { opacity: 0.07 }, 'clip-path': 'url(#clip-torso)' }, [
         g({ transform: 'translate(' + nums(PROP_SHADOW[0], PROP_SHADOW[1]).replace(' ', ',') + ')' }, sil.map(blacken))]));
     }
-    var eyes = [g({ transform: T.face }, [raw(L.face)])].concat(pupils(look));
+    var eyes = [g({ transform: T.face }, [raw(L.face)])].concat(pupils(h.look));
     layers.push(layer('layer-gopher-face', 'gopher-face', null, lids ? [g({ 'clip-path': lids.clip }, eyes)] : eyes));
     var eyeShadow = [g({ transform: T.eyeShadow || undefined }, [raw(L.eyeShadow)])];
     layers.push(layer('layer-gopher-eye-shadow', 'gopher-eye-shadow', { style: { opacity: BASE.layerOpacity.eyeShadow } },
@@ -457,39 +527,40 @@
     layers.push(layer('layer-gopher-mouth', 'gopher-mouth', { transform: T.mouth }, [raw(L.mouth)]));
     layers.push(layer('layer-prop', def.id, null, res.prop || []));
     var handKids = [];
-    var shadows = [handShadow('near', nearM, 'gopher-hand-near-shadow')];
-    if (!farBehind) shadows.unshift(handShadow('far', farM, 'gopher-hand-far-shadow'));
-    handKids.push(g({ id: 'gopher-hand-shadows', style: { opacity: 0.1, fill: '#000000' }, 'clip-path': 'url(#clip-surfaces)' }, shadows));
-    if (!farBehind) handKids.push(farG);
-    handKids.push(nearG);
+    if (h.shadowG) handKids.push(h.shadowG);
+    if (!farBehind && h.farG) handKids.push(h.farG);
+    if (h.nearG) handKids.push(h.nearG);
     layers.push(layer('layer-gopher-hands', 'gopher-hands', null, handKids));
     if (res.top && res.top.length) layers.push(layer('layer-prop-top', def.id + '-top', null, res.top));
-    if (phones) layers.push(layer('layer-headphones', 'headphones', null, [raw(BASE.headphones.front)]));
+    if (h.phones) layers.push(layer('layer-headphones', 'headphones', null, [raw(BASE.headphones.front)]));
+    return layers;
+  }
 
-    // fit the canvas: base drawing, both hands, and everything the prop drew
-    var box = new Box();
-    box.add([BASE.bbox[0], BASE.bbox[1]]); box.add([BASE.bbox[2], BASE.bbox[3]]);
-    if (phones) ['backBox', 'frontBox'].forEach(function (k) { var b = BASE.headphones[k]; box.add([b[0], b[1]]); box.add([b[2], b[3]]); });
-    measure(nearG, IDENT, {}, box);
-    measure(farG, IDENT, {}, box);
-    [res.back, res.prop, res.top].forEach(function (list) {
-      (list || []).forEach(function (nd) { measure(nd, IDENT, {}, box); });
-    });
-    var vb = [box.x0 - MARGIN, box.y0 - MARGIN, box.x1 - box.x0 + 2 * MARGIN, box.y1 - box.y0 + 2 * MARGIN];
-
-    var title = 'Gopher with ' + (def.article || 'a') + ' ' + (def.titleName || def.name.toLowerCase());
-    var svg = el('svg', {
-      xmlns: 'http://www.w3.org/2000/svg', 'xmlns:inkscape': 'http://www.inkscape.org/namespaces/inkscape',
-      viewBox: nums.apply(null, vb), width: n(vb[2]), height: n(vb[3])
-    }, [el('title', { text: title }), el('defs', null, defs)].concat(layers));
-    // the comment delimiters are assembled so this file can sit inside an inline script element
-    var out = ['<' + '!-- ' + title + '. Made with Gopher Prop Shop. Gopher artwork from github.com/egonelbre/gophers',
-               '     (vector/party/music.svg, CC0); the Go gopher was designed by Renee French. --' + '>'];
-    serialise(svg, 0, out);
-    // the same drawing without its root element, for embedding in a larger SVG
-    var inner = [];
-    [el('defs', null, defs)].concat(layers).forEach(function (nd) { serialise(nd, 0, inner); });
-    return { svg: out.join('\n') + '\n', inner: inner.join('\n'), viewBox: vb, title: title, options: o, id: id, layers: layers.length };
+  /** the seated gopher, seen from behind: the prop stands in front of it, so it is drawn first */
+  function seatedLayers(def, o, res, h) {
+    var L = BASE.layers, lids = h.lids, layers = [];
+    if (res.back && res.back.length) layers.push(layer('layer-prop-back', def.id + '-back', null, res.back));
+    layers.push(layer('layer-prop', def.id, null, res.prop || []));
+    if (h.shadowG) layers.push(layer('layer-gopher-hand-shadows', 'gopher-hand-shadows', null, [h.shadowG]));
+    if (h.phones) layers.push(layer('layer-headphones-back', 'headphones-back', null, [raw(BASE.headphones.back)]));
+    var backKids = [];
+    if (h.farG && h.far !== 'rest' && h.far.behind) backKids.push(h.farG);
+    if (h.nearG && h.near !== 'rest' && h.near.behind) backKids.push(h.nearG);
+    backKids.push(raw(L.back));
+    layers.push(layer('layer-gopher-back', 'gopher-back', null, backKids));
+    if (res.stool !== false) layers.push(layer('layer-stool', 'stool', null, res.stool ? res.stool : [raw(L.stool)]));
+    layers.push(layer('layer-gopher-body', 'gopher-body', null, [raw(L.body)]));
+    var eye = [raw(L.eye)].concat(pupils(h.look));
+    layers.push(layer('layer-gopher-face', 'gopher-face', null, lids ? [g({ 'clip-path': lids.clip }, eye)] : eye));
+    if (lids) layers.push(layer('layer-gopher-eyelids', 'gopher-eyelids', null, lids.lines));
+    layers.push(layer('layer-gopher-ear', 'gopher-ear', null, [raw(L.ear)]));
+    var front = [raw(L.front)];
+    if (h.farG && !(h.far !== 'rest' && h.far.behind)) front.push(h.farG);
+    if (h.nearG && !(h.near !== 'rest' && h.near.behind)) front.push(h.nearG);
+    layers.push(layer('layer-gopher-hands', 'gopher-hands', null, front));
+    if (res.top && res.top.length) layers.push(layer('layer-prop-top', def.id + '-top', null, res.top));
+    if (h.phones) layers.push(layer('layer-headphones', 'headphones', null, [raw(BASE.headphones.front)]));
+    return layers;
   }
 
   /** the box that holds every canvas this prop can produce, across the ends of its sliders */
@@ -537,14 +608,16 @@
   };
 
   var api = {
-    BASE: BASE, MARGIN: MARGIN,
+    MARGIN: MARGIN, bases: BASES,
     n: n, nums: nums, clamp: clamp, mix: mix, darken: darken, lighten: lighten, inkOf: inkOf, luma: luma, isHex: isHex,
     mul: mul, apply: apply, translate: translate, rotate: rotate, scale: scale, skewX: skewX, matStr: matStr,
-    el: el, g: g, path: path, circle: circle, ellipse: ellipse, rect: rect, line: line,
+    el: el, g: g, path: path, circle: circle, ellipse: ellipse, rect: rect, line: line, raw: raw,
     edgeX: edgeX, samplePath: samplePath, frame: frame, tube: tube, ctl: ctl, aimPupil: aimPupil,
     addProp: addProp, removeProp: removeProp, props: props, get: function (id) { return byId[id]; },
     defaults: defaults, sanitise: sanitise, build: build, extent: extent
   };
+  // the figure being drawn, while a prop's build() runs (the standing gopher otherwise)
+  Object.defineProperty(api, 'BASE', { get: function () { return BASE; }, enumerable: true });
   root.GopherGen = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -4,8 +4,9 @@
 const fs = require('fs');
 const path = require('path');
 globalThis.GOPHER_BASE = require('./base-data.js');
+globalThis.GOPHER_BASE_SEATED = require('./base-seated.js');
 const G = require('./engine.js');
-for (const f of ['props-strings.js', 'props-band.js', 'props-everyday.js']) require('./' + f);
+for (const f of ['props-strings.js', 'props-band.js', 'props-everyday.js', 'props-play.js']) require('./' + f);
 for (const f of (process.env.GOPHER_EXTRA_PROPS || '').split(',').filter(Boolean)) require(path.resolve(f));
 const out = process.argv[2];
 if (!out) { console.error('usage: node render.js OUTDIR [id[:key=value,...] ...]'); process.exit(2); }
