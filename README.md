@@ -15,10 +15,10 @@ Or download [`index.html`](index.html) and open it in a browser. It is one self-
 
 ## What it does
 
-- Twelve props in three groups:
+- Thirteen props in three groups:
   - **Guitars:** acoustic, electric, bass and ukulele.
   - **Band:** snare drum, keyboard, microphone and a patchable synth.
-  - **Everyday:** laptop, coffee mug, book and painting.
+  - **Everyday:** laptop, gaming laptop, coffee mug, book and painting.
 - Each prop has its own options. All have colour and size, most have tilt, and some have extras such as headphones, patch cables, a beret or music notes.
 - You can load prop files of your own, which stay on your machine (see **Your own props**).
 - The gopher's hands are re-posed for every prop. Its eyes look at what it is doing, or at you, and its eyelids can be open, focused or dreamy.

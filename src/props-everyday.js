@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var A = root.GopherGen || require('./engine.js');
-  var n = A.n, nums = A.nums, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse, rect = A.rect;
+  var n = A.n, nums = A.nums, el = A.el, g = A.g, path = A.path, circle = A.circle, ellipse = A.ellipse, rect = A.rect;
   var SLATE = '#394655';
 
   // ---------------------------------------------------------------- laptop
@@ -57,6 +57,124 @@
           far: { base: [farTip[0] + 35, farTip[1] - 7], tip: farTip, width: 18.5, flip: true }
         },
         look: F.W(0, 20), headphones: o.headphones
+      };
+    }
+  });
+
+  // ---------------------------------------------------------------- gaming laptop
+  // chunky dark chassis, a light bar on the lid, backlit keys, and a little platform game on the screen
+  function hsl(h, sat, l) {
+    var a = sat * Math.min(l, 1 - l), f = function (n) {
+      var k = (n + h / 30) % 12;
+      return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+    };
+    return '#' + [f(0), f(8), f(4)].map(function (v) { return ('0' + v.toString(16)).slice(-2); }).join('');
+  }
+  A.addProp({
+    id: 'gaming-laptop', name: 'Gaming laptop', group: 'Everyday', article: 'a', face: { mood: 'focused' },
+    controls: [A.ctl.colour('Light colour', ['#ff3b5c', '#22d3ee', '#3ddc84', '#a855f7', '#ff8a00', '#f4f4f5']),
+               A.ctl.toggle('rainbow', 'Rainbow keys', true), A.ctl.toggle('headphones', 'Headset', true),
+               A.ctl.size(85, 112), A.ctl.tilt(6, -8, 12)],
+    build: function (o) {
+      var s = o.size / 100, F = A.frame(206, 352, -o.tilt, s), k = F.k;
+      var body = '#272b33', ink = '#0f1115', glow = o.colour, kids = [], i, j;
+      function poly(pts) { return 'M ' + pts.map(function (p) { return k(p[0], p[1]); }).join(' L ') + ' Z'; }
+
+      // ---- base: front lip with glowing vents, deck, backlit keys, trackpad
+      var deckD = poly([[-80, 4], [80, 4], [95, 38], [-95, 38]]);
+      kids.push(path(poly([[-95, 38], [95, 38], [92, 45], [-92, 45]]), { fill: '#1b1e24', stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'base-lip' }));
+      var vents = [];
+      for (i = 0; i < 5; i++) {
+        vents.push(path('M ' + k(-84 + i * 4.2, 40) + ' L ' + k(-86 + i * 4.2, 43.4), null));
+        vents.push(path('M ' + k(84 - i * 4.2, 40) + ' L ' + k(86 - i * 4.2, 43.4), null));
+      }
+      kids.push(g({ id: 'vents', style: { fill: 'none', stroke: glow, 'stroke-width': 1.6, 'stroke-linecap': 'round' } }, vents));
+      kids.push(path(deckD, { fill: body, stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'deck' }));
+      kids.push(path(poly([[-72, 7.5], [72, 7.5], [80, 27.5], [-80, 27.5]]), { fill: glow, 'fill-opacity': 0.16 }, { id: 'key-glow' }));
+      var keys = [], rows = 5, cols = 15, y0 = 8.4, y1 = 27;
+      for (j = 0; j < rows; j++) {
+        var ya = y0 + (y1 - y0) * j / rows + 0.45, yb = y0 + (y1 - y0) * (j + 1) / rows - 0.45;
+        var wa = 71 + (ya - 7.5) * 0.4, wb = 71 + (yb - 7.5) * 0.4;
+        for (i = 0; i < cols; i++) {
+          var fa = -1 + 2 * i / cols, fb = -1 + 2 * (i + 1) / cols, gap = 0.9;
+          var c = o.rainbow ? hsl(i / cols * 330, 0.85, 0.6) : glow;
+          var wasd = (j === 2 && i >= 1 && i <= 3) || (j === 1 && i === 2);
+          keys.push(path(poly([[fa * wa + gap, ya], [fb * wa - gap, ya], [fb * wb - gap, yb], [fa * wb + gap, yb]]),
+            { fill: wasd ? c : A.mix(c, '#1b1e24', 0.45), stroke: wasd ? A.lighten(c, 0.5) : 'none', 'stroke-width': wasd ? 0.8 : 0 }));
+        }
+      }
+      kids.push(g({ id: 'keys' }, keys));
+      kids.push(path(poly([[-15, 29.6], [15, 29.6], [16.3, 35.6], [-16.3, 35.6]]), { fill: '#22252c', stroke: glow, 'stroke-opacity': 0.8, 'stroke-width': 1.1, 'stroke-linejoin': 'round' }, { id: 'trackpad' }));
+
+      // ---- lid: angular top corners, a light bar, thin bezel
+      var lidD = poly([[-74, -99], [74, -99], [83, -90], [83, 3], [-83, 3], [-83, -90]]);
+      kids.push(path(lidD, { fill: body, stroke: ink, 'stroke-width': 3.2, 'stroke-linejoin': 'round' }, { id: 'lid' }));
+      kids.push(path('M ' + k(-46, -95.4) + ' H ' + k(46), { fill: 'none', stroke: glow, 'stroke-opacity': 0.35, 'stroke-width': 5, 'stroke-linecap': 'round' }, { id: 'light-bar-glow' }));
+      kids.push(path('M ' + k(-46, -95.4) + ' H ' + k(46), { fill: 'none', stroke: A.lighten(glow, 0.35), 'stroke-width': 1.8, 'stroke-linecap': 'round' }, { id: 'light-bar' }));
+      kids.push(rect(-78 * s, -92 * s, 156 * s, 87 * s, 2.4 * s, { fill: '#121418' }, { id: 'bezel' }));
+      var chin = [];
+      for (i = 0; i < 9; i++) chin.push(path('M ' + k(-18 + i * 4.5, -3.2) + ' L ' + k(-20 + i * 4.5, 0.6), null));
+      kids.push(g({ id: 'lid-vents', style: { fill: 'none', stroke: '#3a3f49', 'stroke-width': 1.4, 'stroke-linecap': 'round' } }, chin));
+
+      // ---- the game: a tiny gopher jumping over a slime, bricks, coins, hearts and a score
+      var X0 = -74, Y0 = -88, W = 148, H = 80;
+      var game = [];
+      game.push(rect(X0 * s, Y0 * s, W * s, H * s, 0, { fill: '#4fb3f2' }));
+      game.push(rect(X0 * s, (Y0 + 40) * s, W * s, 20 * s, 0, { fill: '#86cdf7' }));
+      game.push(path('M ' + k(X0, -26) + ' Q ' + k(-50, -52, -22, -26) + ' Q ' + k(8, -46, 34, -26) + ' Q ' + k(56, -50, 76, -26) + ' Z', { fill: '#6cc47a' }));
+      [[-48, -74, 1], [30, -70, 0.8]].forEach(function (c) {
+        game.push(g({ style: { fill: '#ffffff' } }, [circle((c[0]) * s, c[1] * s, 4.6 * c[2] * s, null), circle((c[0] + 5 * c[2]) * s, (c[1] - 2.4 * c[2]) * s, 5.6 * c[2] * s, null),
+          circle((c[0] + 11 * c[2]) * s, c[1] * s, 4.4 * c[2] * s, null), rect((c[0] - 2) * s, c[1] * s, 15 * c[2] * s, 4 * c[2] * s, 0, null)]));
+      });
+      // ground: grass strip over dirt blocks
+      game.push(rect(X0 * s, -24 * s, W * s, 16 * s, 0, { fill: '#9b6a3e' }));
+      game.push(rect(X0 * s, -26 * s, W * s, 4 * s, 0, { fill: '#3fae5a' }));
+      var seams = [];
+      for (i = 0; i < 10; i++) seams.push(path('M ' + k(X0 + 8 + i * 15, -22) + ' V ' + k(-9), null));
+      seams.push(path('M ' + k(X0, -15.5) + ' H ' + k(X0 + W), null));
+      game.push(g({ style: { fill: 'none', stroke: '#7a5030', 'stroke-width': 0.9 } }, seams));
+      // a row of bricks to jump to
+      var bricks = [];
+      for (i = 0; i < 4; i++) bricks.push(rect((6 + i * 9) * s, -54 * s, 9 * s, 8 * s, 0, null));
+      game.push(g({ style: { fill: '#d0733f', stroke: '#6b3418', 'stroke-width': 0.9 } }, bricks));
+      game.push(path('M ' + k(6, -50) + ' H ' + k(42) + ' M ' + k(10.5, -54) + ' V ' + k(-50) + ' M ' + k(28.5, -54) + ' V ' + k(-50) + ' M ' + k(19.5, -50) + ' V ' + k(-46), { fill: 'none', stroke: '#6b3418', 'stroke-width': 0.7 }));
+      [[15, -61], [33, -61], [56, -40]].forEach(function (c) {
+        game.push(ellipse(c[0] * s, c[1] * s, 2.4 * s, 3.2 * s, { fill: '#ffd54a', stroke: '#a8761a', 'stroke-width': 0.8 }));
+      });
+      // the hero: a little gopher mid-jump, with a dotted arc behind it
+      game.push(path('M ' + k(-50, -27) + ' Q ' + k(-40, -60, -27, -44), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.7, 'stroke-width': 1, 'stroke-dasharray': '1.6 2', 'stroke-linecap': 'round' }));
+      game.push(g({ id: 'hero' }, [
+        ellipse(-24 * s, -42 * s, 6.2 * s, 7.4 * s, { fill: '#96d6ff', stroke: '#394655', 'stroke-width': 1.1 }),
+        circle(-26.4 * s, -44.6 * s, 2.2 * s, { fill: '#ffffff', stroke: '#394655', 'stroke-width': 0.5 }), circle(-21.4 * s, -44.6 * s, 2.2 * s, { fill: '#ffffff', stroke: '#394655', 'stroke-width': 0.5 }),
+        circle(-25.8 * s, -44.4 * s, 0.9 * s, { fill: '#1d2430' }), circle(-20.8 * s, -44.4 * s, 0.9 * s, { fill: '#1d2430' }),
+        ellipse(-24 * s, -40.6 * s, 1.6 * s, 1 * s, { fill: '#e1d6b9' })]));
+      // a slime, patrolling
+      game.push(g({ id: 'slime' }, [
+        path('M ' + k(38, -26) + ' Q ' + k(38, -36, 45, -36) + ' Q ' + k(52, -36, 52, -26) + ' Z', { fill: '#a855f7', stroke: '#4c1d95', 'stroke-width': 0.9 }),
+        circle(43 * s, -31 * s, 1.3 * s, { fill: '#ffffff' }), circle(47.6 * s, -31 * s, 1.3 * s, { fill: '#ffffff' })]));
+      // HUD: hearts on the left, a score on the right
+      [0, 1, 2].forEach(function (h) {
+        var x = -68 + h * 7, y = -82.5;
+        game.push(path('M ' + k(x, y + 1.6) + ' C ' + k(x, y - 1, x + 2.8, y - 1, x + 2.8, y + 0.8) + ' C ' + k(x + 2.8, y - 1, x + 5.6, y - 1, x + 5.6, y + 1.6) +
+          ' C ' + k(x + 5.6, y + 3.4, x + 2.8, y + 5, x + 2.8, y + 5.4) + ' C ' + k(x + 2.8, y + 5, x, y + 3.4, x, y + 1.6) + ' Z', { fill: h < 2 ? '#ff4d6d' : '#1d2430', 'fill-opacity': h < 2 ? 1 : 0.35 }));
+      });
+      var digits = [];
+      for (i = 0; i < 5; i++) digits.push(rect((44 + i * 5) * s, -83 * s, 3.6 * s, 5.4 * s, 0.8 * s, null));
+      game.push(g({ id: 'score', style: { fill: '#ffffff', 'fill-opacity': 0.9 } }, digits));
+      var clipId = 'clip-game-screen';
+      var screenRect = el('rect', { x: n(X0 * s), y: n(Y0 * s), width: n(W * s), height: n(H * s) });
+      kids.push(g({ id: 'screen', 'clip-path': 'url(#' + clipId + ')' }, game));
+
+      var nearTip = F.W(-87, 26), farTip = F.W(87, 24);
+      return {
+        prop: [g({ id: 'gaming-laptop', transform: F.tf }, kids)],
+        defs: [el('clipPath', { id: clipId }, [screenRect])],
+        silhouette: [path(lidD, { 'stroke-width': 3.2 }, { transform: F.tf }), path(deckD, { 'stroke-width': 3.2 }, { transform: F.tf })],
+        hands: {
+          near: { base: [nearTip[0] - 38, nearTip[1] - 9], tip: nearTip, width: 19.5 },
+          far: { base: [farTip[0] + 35, farTip[1] - 7], tip: farTip, width: 18.5, flip: true }
+        },
+        look: F.W(-40, 16), headphones: o.headphones
       };
     }
   });
