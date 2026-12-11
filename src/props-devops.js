@@ -19,6 +19,27 @@
       path(d, { fill: 'none', stroke: colour, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })]);
   }
 
+  /**
+   * a word in simple monoline lowercase, drawn as strokes so it looks the same everywhere (no fonts). Letters are
+   * 10 units tall from ascender to baseline; (x, y) is the left end of the baseline. Only the letters needed so far.
+   */
+  var GLYPHS = {
+    h: [5, 'M 0 0 V 10 M 0 6.4 C 0 4.6 1.2 4 2.5 4 C 3.9 4 5 4.6 5 6.4 V 10'],
+    e: [5, 'M 0.3 7.1 H 5 C 5 5.2 4 4 2.6 4 C 1.1 4 0 5.4 0 7 C 0 8.8 1.2 10 2.8 10 C 3.8 10 4.5 9.6 4.9 9'],
+    l: [1, 'M 0.5 0 V 10'],
+    m: [7.4, 'M 0 4.2 V 10 M 0 6.2 C 0 4.6 0.9 4 2 4 C 3.1 4 3.7 4.7 3.7 6 V 10 M 3.7 6 C 3.7 4.7 4.4 4 5.5 4 C 6.7 4 7.4 4.6 7.4 6.2 V 10']
+  };
+  function wordWidth(word) { return word.split('').reduce(function (w, ch, i) { return w + GLYPHS[ch][0] + (i ? 1.8 : 0); }, 0); }
+  function lettering(word, x, y, size, attrs) {
+    var k = size / 10, cx = 0, parts = [];
+    word.split('').forEach(function (ch) {
+      parts.push(path(GLYPHS[ch][1], null, { transform: 'translate(' + nums(cx, 0).replace(' ', ',') + ')' }));
+      cx += GLYPHS[ch][0] + 1.8;
+    });
+    return g(Object.assign({ transform: 'translate(' + nums(x, y - size).replace(' ', ',') + ') scale(' + nums(k) + ')',
+      style: Object.assign({ fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, attrs) }), parts);
+  }
+
   // ---------------------------------------------------------------- ship's wheel
   // Eight spokes with turned handles on a wooden pedestal; the hands take the handles nearest to each side, so they
   // follow the wheel as it turns. Behind, a stack of shipping containers, and on the head a captain's hat.
@@ -26,6 +47,14 @@
   function container(colour, x, y, id) {
     var w = 228, h = 90, ink = A.darken(colour, 0.45), kids = [];
     var end = [[x + w, y], [x + w + 32, y - 12], [x + w + 32, y + h - 10], [x + w, y + h]];
+    // the roof, seen from a little above, with shallow ribs across it; a container stacked on top hides most of it
+    var roof = [[x, y], [x + w, y], [x + w + 32, y - 12], [x + 32, y - 12]], ribsTop = [];
+    kids.push(path(pl(roof, true), { fill: A.lighten(colour, 0.12), stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }, { id: id + '-roof' }));
+    for (var r = 1; r < 16; r++) {
+      var a0 = lerp(roof[0], roof[1], r / 16), a1 = lerp(roof[3], roof[2], r / 16);
+      ribsTop.push(path(pl([[a0[0] + 2, a0[1] - 1.5], [a1[0] - 2, a1[1] + 1.5]]), null));
+    }
+    kids.push(g({ style: { fill: 'none', stroke: A.darken(colour, 0.06), 'stroke-width': 1.6, 'stroke-linecap': 'round' } }, ribsTop));
     kids.push(path(pl(end, true), { fill: A.darken(colour, 0.18), stroke: ink, 'stroke-width': 3, 'stroke-linejoin': 'round' }, { id: id + '-doors' }));
     // the doors' locking bars, receding with the end
     var bars = [];
@@ -82,7 +111,7 @@
     id: 'helm', name: "Ship's wheel", group: 'DevOps', title: 'Gopher at the helm',
     controls: [A.ctl.colour('Wood', ['#a0703f', '#7a3e24', '#c9a227', '#2f343c']),
                { key: 'turn', label: 'Turn', type: 'range', min: -30, max: 30, step: 1, def: 8, unit: '°' },
-               A.ctl.toggle('containers', 'Containers', true), A.ctl.toggle('hat', "Captain's hat", true)],
+               A.ctl.toggle('label', 'Nameplate', true), A.ctl.toggle('containers', 'Containers', true), A.ctl.toggle('hat', "Captain's hat", true)],
     build: function (o) {
       var wood = o.colour, ink = A.inkOf(wood), C = [230, 322], R = 72, ring = 11, kids = [], back = [], top = [];
       var sw = { stroke: ink, 'stroke-width': 2.6, 'stroke-linejoin': 'round' };
@@ -93,6 +122,15 @@
         path(pl([[C[0] - 15, C[1]], [C[0] + 15, C[1]], [C[0] + 24, 470], [C[0] - 24, 470]], true), Object.assign({ fill: A.darken(wood, 0.14) }, sw)),
         path('M ' + nums(C[0] - 5, C[1] + 70) + ' L ' + nums(C[0] - 8, 462), { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.22, 'stroke-width': 3, 'stroke-linecap': 'round' }),
         rect(C[0] - 38, 466, 76, 16, 3, Object.assign({ fill: A.darken(wood, 0.24) }, sw))]));
+      // a brass nameplate on the pedestal, so the wheel says what it is: a helm
+      if (o.label) {
+        var pw = 62, ph = 25, px = C[0] - pw / 2, py = 424, tw = wordWidth('helm') * 1.5;
+        kids.push(g({ id: 'nameplate' }, [
+          rect(px, py, pw, ph, 3, { fill: '#d4a937', stroke: '#7a5a12', 'stroke-width': 2 }),
+          rect(px + 2.6, py + 2.6, pw - 5.2, ph - 5.2, 1.6, { fill: 'none', stroke: '#f2d675', 'stroke-width': 1 }),
+          circle(px + 4.6, py + ph / 2, 1.3, { fill: '#7a5a12' }), circle(px + pw - 4.6, py + ph / 2, 1.3, { fill: '#7a5a12' }),
+          lettering('helm', C[0] - tw / 2, py + 19.6, 15, { stroke: '#4a3510', 'stroke-width': 1.6 })]));
+      }
 
       // spokes: tapered from the hub out past the rim, ending in turned handles
       function spoke(deg) {
