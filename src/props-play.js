@@ -39,26 +39,35 @@
   function poly(pts) { return 'M ' + pts.map(function (p) { return nums(p[0], p[1]); }).join(' L ') + ' Z'; }
   function add(p, q, t) { t = t === undefined ? 1 : t; return [p[0] + q[0] * t, p[1] + q[1] * t]; }
   function lerp(p, q, t) { return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }
-  /** matrix that lays the game's box (see A.gaming.scene) on the parallelogram from p0 along ex (top edge) and ey */
-  function gameMatrix(p0, ex, ey) {
-    var b = A.gaming.scene.box, a = ex[0] / b[2], bb = ex[1] / b[2], c = ey[0] / b[3], d = ey[1] / b[3];
+  /** matrix that lays box [x, y, w, h] on the parallelogram from p0 along ex (its top edge) and ey (its left edge) */
+  function boxMatrix(b, p0, ex, ey) {
+    var a = ex[0] / b[2], bb = ex[1] / b[2], c = ey[0] / b[3], d = ey[1] / b[3];
     return [a, bb, c, d, p0[0] - a * b[0] - c * b[1], p0[1] - bb * b[0] - d * b[1]];
   }
+  function gameMatrix(p0, ex, ey) { return boxMatrix(A.gaming.scene.box, p0, ex, ey); }
   /**
-   * the game on a screen seen at an angle: quad is the screen's corners (top-left, top-right, bottom-right,
-   * bottom-left). The game is laid on the parallelogram through the middle of the quad, with sky above and earth
-   * below it, so the clip to the quad never shows a gap.
+   * a picture on a screen seen at an angle: quad is the screen's corners (top-left, top-right, bottom-right,
+   * bottom-left), and nodes are drawn in box [x, y, w, h]. The picture is laid on the parallelogram through the
+   * middle of the quad and clipped to the quad, so nodes should run past the box (a background, say) to leave no
+   * gap at the corners. Returns the screen node, its clip path and the matrix used.
    */
-  function gameOnQuad(quad, clipId) {
+  function onQuad(quad, clipId, box, nodes) {
     var lm = lerp(quad[0], quad[3], 0.5), rm = lerp(quad[1], quad[2], 0.5);
-    var h = (quad[3][1] - quad[0][1] + quad[2][1] - quad[1][1]) / 2, b = A.gaming.scene.box;
-    var m = gameMatrix([lm[0], lm[1] - h / 2], [rm[0] - lm[0], rm[1] - lm[1]], [0, h]);
-    var bleed = [rect(b[0], b[1] - 40, b[2], 60, 0, { fill: '#4fb3f2' }), rect(b[0], b[1] + b[3] - 20, b[2], 60, 0, { fill: '#9b6a3e' })];
+    var h = (quad[3][1] - quad[0][1] + quad[2][1] - quad[1][1]) / 2;
+    var m = boxMatrix(box, [lm[0], lm[1] - h / 2], [rm[0] - lm[0], rm[1] - lm[1]], [0, h]);
     return {
-      node: g({ id: 'screen', 'clip-path': 'url(#' + clipId + ')' }, [g({ transform: A.matStr(m) }, bleed.concat(A.gaming.scene(1)))]),
-      def: el('clipPath', { id: clipId }, [path(poly(quad), null)])
+      node: g({ id: 'screen', 'clip-path': 'url(#' + clipId + ')' }, [g({ transform: A.matStr(m) }, nodes)]),
+      def: el('clipPath', { id: clipId }, [path(poly(quad), null)]),
+      matrix: m
     };
   }
+  /** the game on a screen seen at an angle, with sky above and earth below it so the clip never shows a gap */
+  function gameOnQuad(quad, clipId) {
+    var b = A.gaming.scene.box;
+    var bleed = [rect(b[0], b[1] - 40, b[2], 60, 0, { fill: '#4fb3f2' }), rect(b[0], b[1] + b[3] - 20, b[2], 60, 0, { fill: '#9b6a3e' })];
+    return onQuad(quad, clipId, b, bleed.concat(A.gaming.scene(1)));
+  }
+  A.screens = { onQuad: onQuad, boxMatrix: boxMatrix, poly: poly, lerp: lerp, add: add };
   var LIGHTS = ['#ff3b5c', '#22d3ee', '#3ddc84', '#a855f7', '#ff8a00', '#f4f4f5'];
 
   // ---------------------------------------------------------------- gaming desk (seated)

@@ -16,7 +16,7 @@ def read(path):
     return open(path, encoding='utf-8').read()
 
 
-props = [os.path.join(src, 'props-strings.js')] + extra + [os.path.join(src, f) for f in ('props-band.js', 'props-everyday.js', 'props-play.js')]
+props = [os.path.join(src, 'props-strings.js')] + extra + [os.path.join(src, f) for f in ('props-band.js', 'props-everyday.js', 'props-play.js', 'props-devops.js')]
 page = read(os.path.join(src, 'page.html'))
 parts = {
     '/*__BASE__*/': read(os.path.join(src, 'base-data.js')) + '\n' + read(os.path.join(src, 'base-seated.js')),

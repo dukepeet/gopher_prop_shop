@@ -206,8 +206,21 @@
     controls: [A.ctl.colour('Mug colour', ['#f3efe6', '#d9483b', '#f2c53d', '#3fa68c', '#46566b', '#f2a7b5']),
                A.ctl.toggle('steam', 'Steam', true), A.ctl.size(85, 115), A.ctl.tilt(0, -10, 10)],
     build: function (o) {
-      var s = 1.16 * o.size / 100, F = A.frame(220, 338, -o.tilt, s), k = F.k;
-      var c = o.colour, ink = A.inkOf(c), kids = [];
+      var s = 1.16 * o.size / 100, F = A.frame(220, 338, -o.tilt, s);
+      var mug = drawMug(o.colour, o.steam, F);
+      var tip = F.W(-39, 3);
+      return {
+        prop: [g({ id: 'coffee-mug', transform: F.tf }, mug.kids)],
+        silhouette: mug.silhouette,
+        hands: { near: { base: [tip[0] - 35, tip[1] - 13], tip: tip, width: 19.5 }, far: 'rest' },
+        look: F.W(0, -28)
+      };
+    }
+  });
+
+  /** a mug of coffee in frame F's units (handle on the left, where the hand holds it); also used by other props */
+  function drawMug(c, steam, F) {
+      var k = F.k, s = F.s, ink = A.inkOf(c), kids = [];
       var handleD = 'M ' + k(-23, -13) + ' C ' + k(-52, -18, -52, 20, -21, 15);
       kids.push(A.tube(handleD, c, 6.4, ink, 'handle'));
       var bodyD = 'M ' + k(-27, -26) + ' L ' + k(-22.5, 25) + ' Q ' + k(0, 34, 22.5, 25) + ' L ' + k(27, -26) + ' Z';
@@ -217,21 +230,18 @@
       kids.push(ellipse(0, -26 * s, 27 * s, 7.4 * s, { fill: A.lighten(c, 0.3), stroke: ink, 'stroke-width': 3.2 }, { id: 'rim' }));
       kids.push(ellipse(0, -25.2 * s, 21.4 * s, 4.7 * s, { fill: '#5b3a24' }, { id: 'coffee' }));
       kids.push(path('M ' + k(-13, -25.6) + ' Q ' + k(-4, -22.6, 8, -23.4), { fill: 'none', stroke: '#8a6142', 'stroke-width': 1.4, 'stroke-linecap': 'round' }, { id: 'coffee-glint' }));
-      if (o.steam) {
+      if (steam) {
         kids.push(g({ id: 'steam', style: { fill: 'none', stroke: '#ffffff', 'stroke-opacity': 0.85, 'stroke-width': 3.8, 'stroke-linecap': 'round' } }, [
           path('M ' + k(-8, -39) + ' C ' + k(-15, -47, -1, -52, -8, -62), null),
           path('M ' + k(8, -42) + ' C ' + k(1, -50, 15, -56, 8, -67), null)]));
       }
-      var tip = F.W(-39, 3);
       return {
-        prop: [g({ id: 'coffee-mug', transform: F.tf }, kids)],
+        kids: kids,
         silhouette: [path(bodyD, { 'stroke-width': 3.2 }, { transform: F.tf }), ellipse(0, -26 * s, 27 * s, 7.4 * s, { 'stroke-width': 3.2 }, { transform: F.tf }),
-                     path(handleD, { fill: 'none', 'stroke-width': 9.2 }, { transform: F.tf })],
-        hands: { near: { base: [tip[0] - 35, tip[1] - 13], tip: tip, width: 19.5 }, far: 'rest' },
-        look: F.W(0, -28)
+                     path(handleD, { fill: 'none', 'stroke-width': 9.2 }, { transform: F.tf })]
       };
-    }
-  });
+  }
+  A.mug = drawMug;
 
   // ---------------------------------------------------------------- book
   A.addProp({
@@ -288,6 +298,7 @@
     var a = Math.floor(x / 10) * 10, b = a + 10, ya = HEAD_TOP[a], yb = HEAD_TOP[b];
     return ya + (yb - ya) * (x - a) / 10;
   }
+  A.headTop = headTop;     // the standing gopher's crown, x from 90 to 250, for hats
   /** a soft irregular blob of paint around (x, y) */
   function blob(x, y, r, seed) {
     var pts = [], m = 7;
