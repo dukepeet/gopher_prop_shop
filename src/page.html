@@ -474,6 +474,11 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
     var reader = new FileReader();
     reader.onload = function () {
       var text = String(reader.result || '');
+      // a file saved from a web page (GitHub's file view, say) is HTML, not the script
+      if (/^\s*</.test(text.replace(/^\uFEFF/, ''))) {
+        ownSay(fileObj.name + ' is a saved web page, not the prop file itself. On GitHub, open the file and use \u201cDownload raw file\u201d.');
+        return;
+      }
       own.filter(function (f) { return f.name === fileObj.name; }).forEach(forget);    // loading a file again replaces it
       var r = runPropFile(fileObj.name, text);
       if (r.error) { ownSay('Could not load ' + fileObj.name + ': ' + r.error + '.'); buildPicker(); return; }
