@@ -375,7 +375,7 @@
    *                 hands: { near: pose | 'rest', far: pose | 'rest' } }
    * A pose is { base: [x, y], tip: [x, y], width, flip, behind }. 'rest' keeps the base drawing's pose: standing,
    * the near hand on the belly and the far hand peeking out from behind the body; seated, the near hand reaching
-   * forward and the far hand out at its side. 'hidden' leaves a hand out (seated: hidden by the body anyway).
+   * forward and the far hand out of sight behind the body. 'hidden' leaves a hand out.
    * behind: true draws the hand behind the body.
    */
   var FACE = [
@@ -442,7 +442,7 @@
 
   function handMatrix(which, pose) {
     if (pose === 'hidden') return null;
-    return pose === 'rest' ? BASE.paddles[which].rest : poseMatrix(which, pose);
+    return pose === 'rest' ? BASE.paddles[which].rest || null : poseMatrix(which, pose);   // no rest pose: not drawn
   }
 
   function compose(def, o) {

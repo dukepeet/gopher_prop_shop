@@ -5,7 +5,8 @@ usage: python3 extract_seated.py PATH_TO_EGONELBRE_GOPHERS OUT_JS      (needs lx
 The drawing shows the gopher from behind, on a piano stool, reaching for the keys. The gopher and the stool
 become the second base figure; the piano layers become a prop of their own (kept here as markup, recoloured by
 the piano prop). As with the standing gopher, the pieces the generator changes are stored separately:
-  * the two hands, so they can be re-posed;
+  * the near hand, so it can be re-posed (the far one is hidden behind the body in the source; posed, it uses the
+    near hand's shape);
   * the pupil of the one visible eye, so it can look somewhere; its white is kept as a polygon;
   * a headset seen from behind, drawn here because the source drawings only have one from the front.
 """
@@ -126,13 +127,13 @@ def bbox(P):
 
 
 IDS = {'g4310': 'gopher-foot-far', 'g4404': 'gopher-ear-far', 'g4344': 'gopher-snout', 'g4376': 'gopher-ear-near',
-       'g4634': 'gopher-foot-near'}
+       'g4634': 'gopher-foot-near', 'g4340': 'gopher-tail'}
 
 far_foot, far_ear = byid('g4310'), byid('g4404')
 snout, body_line, body_fill = byid('g4344'), byid('path4295'), byid('path4302')
 eye_g, eye_line, eye_white, pupil = byid('g4818'), byid('path4812'), byid('ellipse4814'), byid('path4828')
 near_ear, near_foot = byid('g4376'), byid('g4634')
-near_hand, far_hand = byid('g4533'), byid('g4340')
+near_hand, tail = byid('g4533'), byid('g4340')   # the gopher faces right, so its back, and its tail, are on the left
 
 data = {'kind': 'seated', 'source': 'vector/arts/upright.svg', 'layers': {}}
 L = data['layers']
@@ -141,7 +142,7 @@ L['stool'] = wrap([c for c in layer('piano-stool')], gid='gopher-stool')
 L['body'] = wrap([snout, body_line, body_fill], ids=IDS)
 L['eye'] = wrap([eye_g], skip={pupil})
 L['ear'] = wrap([near_ear], ids=IDS)
-L['front'] = wrap([near_foot], ids=IDS)
+L['front'] = wrap([near_foot, tail], ids=IDS)
 
 # ---- the eye: white as a polygon, the pupil as an ellipse that can be moved
 white = points(eye_white, n=12)
@@ -178,7 +179,8 @@ def paddle(group):
             'rest': [round(v, 6) for v in m]}
 
 
-data['paddles'] = {'near': paddle(near_hand), 'far': paddle(far_hand)}
+data['paddles'] = {'near': paddle(near_hand)}
+data['paddles']['far'] = dict(data['paddles']['near'], rest=None)   # no far hand to be seen at rest
 
 # ---- silhouette edges of the body, every 4 units of y
 pts = geom.sample(body_fill.get('d'), chain(body_fill), n=400)[0]
@@ -192,7 +194,7 @@ data['edge'] = {'y': ys, 'left': [round(edges[y][0], 1) for y in ys], 'right': [
 
 # ---- bounding box without the hands
 P = []
-for el in (far_foot, far_ear, snout, body_line, eye_g, near_ear, near_foot):
+for el in (far_foot, far_ear, snout, body_line, eye_g, near_ear, near_foot, tail):
     P += all_points(el)
 P += all_points(layer('piano-stool'))
 data['bbox'] = [round(v, 2) for v in bbox(P)]

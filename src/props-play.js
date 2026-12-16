@@ -19,7 +19,7 @@
   A.addProp({
     id: 'piano', name: 'Piano', group: 'Band', base: 'seated', title: 'Gopher at the piano',
     controls: [A.ctl.colour('Wood', [WALNUT, '#2f2f35', '#f1ede4', '#b8483e', '#3f8f8a', '#e9c46a']),
-               A.ctl.toggle('both', 'Both hands on the keys', false), A.ctl.toggle('notes', 'Music notes', true)],
+               A.ctl.toggle('notes', 'Music notes', true)],
     build: function (o) {
       var P = A.BASE.piano, map = pianoColours(o.colour);
       var kids = [raw(recolour(P.hood, map)), raw(recolour(P.body, map)), raw(recolour(P.decor, map))];
@@ -29,7 +29,7 @@
       if (o.notes) top.push(g({ id: 'music-notes' }, [A.musicNote(292, 168, 1.25, 10, false, ink), A.musicNote(330, 118, 1.15, -8, true, ink)]));
       return {
         prop: [g({ id: 'piano' }, kids)], top: top, bbox: [P.bbox],
-        hands: { near: 'rest', far: o.both ? 'hidden' : 'rest' },
+        hands: { near: 'rest', far: 'rest' },
         look: [330, 352]
       };
     }
