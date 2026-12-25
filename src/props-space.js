@@ -60,8 +60,9 @@
       rect(cx - h * 1.12, y - 3, w * 1.18, 9, 4, { fill: DARK, stroke: INK, 'stroke-width': 3 })]);
   }
 
-  /** the life-support pack behind the gopher: most of it shows on the left, as the gopher is turned to the right */
-  function pack(suit, trim, flying) {
+  /** the life-support pack behind the gopher: one box, so both ends that show share its edges and nozzles.
+   * A little more of it shows on the left, as the gopher is turned to the right. */
+  function pack(suit, flying) {
     var kids = [], shell = A.mix(suit, '#8f9aa6', 0.45);
     function nozzle(x, y, w) {
       if (flying) {
@@ -71,19 +72,25 @@
       }
       kids.push(shape('M ' + nums(x - w * 0.55, y - 6) + ' L ' + nums(x + w * 0.55, y - 6) + ' L ' + nums(x + w, y + 14) + ' L ' + nums(x - w, y + 14) + ' Z', '#6c7683', 3.4));
     }
-    nozzle(26, 432, 15);
-    nozzle(380, 414, 12);
-    kids.push(rect(348, 284, 46, 126, 14, { fill: shell, stroke: INK, 'stroke-width': 4 }, { id: 'pack-right' }));
-    kids.push(rect(-4, 276, 104, 152, 20, { fill: shell, stroke: INK, 'stroke-width': 4 }, { id: 'pack-left' }));
-    kids.push(path('M -2 318 H 60', { fill: 'none', stroke: trim, 'stroke-width': 12 }), ink('M -2 312 H 60 M -2 324 H 60', 2));
-    kids.push(shine('M 12 288 H 34', 4, 0.7));
-    // small attitude thrusters at the corners
-    [[-4, 340], [-4, 392]].forEach(function (p) { kids.push(shape('M ' + nums(p[0], p[1] - 5) + ' L ' + nums(p[0] - 12, p[1] - 9) + ' V ' + nums(p[1] + 9) + ' L ' + nums(p[0], p[1] + 5) + ' Z', '#6c7683', 3)); });
-    kids.push(shape('M 394 336 L 405 332 V 350 L 394 346 Z', '#6c7683', 3));
+    var x0 = -2, x1 = 404, y0 = 278, y1 = 426;
+    nozzle(x0 + 27, y1 + 4, 14);
+    nozzle(x1 - 23, y1 + 4, 14);
+    // small attitude thrusters, the same pair on each side
+    [y0 + 34, y1 - 50].forEach(function (y) {
+      [[x0, -1], [x1, 1]].forEach(function (e) {
+        kids.push(shape('M ' + nums(e[0], y - 5) + ' L ' + nums(e[0] + e[1] * 12, y - 9) + ' V ' + nums(y + 9) + ' L ' + nums(e[0], y + 5) + ' Z', '#6c7683', 3));
+      });
+    });
+    kids.push(rect(x0, y0, x1 - x0, y1 - y0, 20, { fill: shell, stroke: INK, 'stroke-width': 4 }, { id: 'pack' }));
+    // a darker base, in the shell's own colour: a stripe in the trim colour reads as a piece of the belt
+    var seam = y1 - 32, c = 18;
+    kids.push(path('M ' + nums(x0 + 2, seam) + ' H ' + nums(x1 - 2) + ' V ' + nums(y1 - 2 - c) + ' Q ' + nums(x1 - 2, y1 - 2, x1 - 2 - c, y1 - 2) + ' H ' + nums(x0 + 2 + c) + ' Q ' + nums(x0 + 2, y1 - 2, x0 + 2, y1 - 2 - c) + ' Z',
+      { fill: A.darken(shell, 0.2) }), ink('M ' + nums(x0 + 2, seam) + ' H ' + nums(x1 - 2), 2.4));
+    kids.push(shine('M 14 290 H 34', 4, 0.7));
     return g({ id: 'life-support' }, kids);
   }
 
-  /** a ringed planet, for the flag and the badge */
+  /** a ringed planet, for the flag */
   function planet(cx, cy, r, colour, line) {
     var ring = function (sweep) { return 'M ' + nums(-r * 1.75, 0) + ' A ' + nums(r * 1.75, r * 0.5) + ' 0 0 ' + sweep + ' ' + nums(r * 1.75, 0); };
     var st = { fill: 'none', stroke: line, 'stroke-width': Math.max(1.4, r * 0.24), 'stroke-linecap': 'round' };
@@ -112,7 +119,7 @@
 
       // ---- behind the gopher: ground, pack, the inside of the helmet and of the neck ring
       if (onMoon) back.push(moon());
-      if (o.pack) back.push(pack(suit, trim, flying));
+      if (o.pack) back.push(pack(suit, flying));
       var dome = 'M ' + nums(x0, R.cy) + ' A ' + nums(DOME.rx, DOME.ry) + ' 0 1 1 ' + nums(x1, R.cy);
       if (o.helmet) back.push(path(dome + ' Z', { fill: '#dcebf5' }, { id: 'helmet-back' }));
       back.push(ellipse(R.cx, R.cy, R.rx, R.ry, { fill: DARK, stroke: INK, 'stroke-width': 4 }, { id: 'neck-ring-back' }));
