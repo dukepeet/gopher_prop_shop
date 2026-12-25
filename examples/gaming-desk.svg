@@ -118,7 +118,7 @@
       </g>
       <path id="keyboard-edge" d="M 150 352 L 268 358 L 268 363 L 150 357 Z" style="fill:#1b1e24;stroke-width:2;stroke:#15171b;stroke-linejoin:round"/>
       <path id="keyboard" d="M 150 352 L 268 358 L 276 351 L 160 345 Z" style="fill:#22252c;stroke-width:2;stroke:#15171b;stroke-linejoin:round"/>
-      <g id="keys">
+      <g id="keyboard-keys">
         <path d="M 157.2 350.49 L 163.31 350.8 L 168.22 347.3 L 162.16 346.99 Z" style="fill:#f04242"/>
         <path d="M 164.96 350.89 L 171.07 351.2 L 175.91 347.7 L 169.85 347.39 Z" style="fill:#f08642"/>
         <path d="M 172.71 351.28 L 178.82 351.59 L 183.6 348.09 L 177.54 347.78 Z" style="fill:#f0cb42"/>

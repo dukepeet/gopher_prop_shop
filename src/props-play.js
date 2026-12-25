@@ -152,7 +152,7 @@
         keys.push(path(poly([lerp(lerp(kb[0], kb[3], 0.25), lerp(kb[1], kb[2], 0.25), t0), lerp(lerp(kb[0], kb[3], 0.25), lerp(kb[1], kb[2], 0.25), t1),
           lerp(lerp(kb[0], kb[3], 0.75), lerp(kb[1], kb[2], 0.75), t1), lerp(lerp(kb[0], kb[3], 0.75), lerp(kb[1], kb[2], 0.75), t0)]), { fill: c }));
       }
-      kids.push(g({ id: 'keys' }, keys));
+      kids.push(g({ id: 'keyboard-keys' }, keys));
       var pad = [[256, 365], [336, 370], [348, 359], [268, 355]];
       kids.push(path(poly(pad), { fill: '#1b1e24', stroke: glow, 'stroke-width': 1.4, 'stroke-linejoin': 'round' }, { id: 'mouse-pad' }));
       kids.push(g({ id: 'mouse' }, [

@@ -2,10 +2,11 @@
 
 usage: python3 build_page.py SRC_DIR OUT_HTML [EXTRA_PROPS.js ...]
 
-SRC_DIR holds page.html, the two base figures (base-data.js, base-seated.js), engine.js and the built-in prop files. Extra prop files are added after
-props-strings.js, so they can use GopherGen.strings; their groups appear in the picker in that order.
+SRC_DIR holds page.html, the two base figures (base-data.js, base-seated.js), engine.js and the built-in prop files,
+which props.json lists in loading order. Extra prop files are added after the first of them, props-strings.js, so they
+can use GopherGen.strings; the groups appear in the picker in that order.
 """
-import sys, os, re
+import sys, os, re, json
 
 if len(sys.argv) < 3:
     raise SystemExit(__doc__)
@@ -16,7 +17,8 @@ def read(path):
     return open(path, encoding='utf-8').read()
 
 
-props = [os.path.join(src, 'props-strings.js')] + extra + [os.path.join(src, f) for f in ('props-band.js', 'props-everyday.js', 'props-play.js', 'props-devops.js')]
+own = [os.path.join(src, f) for f in json.loads(read(os.path.join(src, 'props.json')))]
+props = own[:1] + extra + own[1:]
 page = read(os.path.join(src, 'page.html'))
 parts = {
     '/*__BASE__*/': read(os.path.join(src, 'base-data.js')) + '\n' + read(os.path.join(src, 'base-seated.js')),
