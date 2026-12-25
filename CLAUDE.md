@@ -29,6 +29,7 @@ For whoever picks this up next, with or without the chats it was built in. The R
 ## Decisions
 
 - **One public generator.** It takes private input files; there is no second, personal version of the app. Props modelled on things the owner has, such as his guitars, never go in this repo. They live in a private one and are loaded with *Load your own props…* or `GOPHER_EXTRA_PROPS`.
+- **Prop files run as code, so only the visitor loads them.** They pick a file or paste an address; a link to the page never loads one by itself. The page also never asks for or keeps a GitHub token: any prop file could read it. Private files come in through the temporary address GitHub's *Raw* button gives.
 - **Generic designs.** No logos, mascots, wordmarks, headstock outlines or copies of a maker's layout. A recognisable type is fine: a single-cut guitar, a patchable synth, a ship's wheel for Helm.
 - **Label what people may not recognise.** The ship's wheel has a "helm" plate because the word is little known in Hungary, so the joke was lost. Lettering is drawn as strokes, not set in a font, so it looks the same everywhere. `GLYPHS` in `props-devops.js` only has the letters used so far.
 - **The source drawings set the style.** Flat colours, thick dark outlines, a few pale highlights. Extras such as lights go in only where they suit it.

@@ -73,9 +73,11 @@ python3 tools/extract_seated.py path/to/egonelbre/gophers src/base-seated.js   #
 The page can take props that aren't in this repo, such as your own instruments, without them ever being published.
 
 1. Write a prop file: a script that calls `GopherGen.addProp` (see below). Keep it wherever you like, such as a private repo.
-2. In the page, choose **Load your own props…** under the picker and pick the file. Its props appear as their own group.
+2. In the page, choose **Load your own props…** under the picker and pick the file, or paste its address into the box below. Its props appear as their own group.
 
-The file runs in your browser only and nothing is uploaded. The browser remembers it for your next visit, and **Remove** forgets it. It runs as code in the page, so load only files you wrote or trust.
+An address can be the page of a file on GitHub, such as `https://github.com/you/your-repo/blob/main/my-props.js`, or any `https://` address whose site lets other pages read it. For a file in a private repo, open it on GitHub, choose **Raw** and paste the address of the page you land on: it holds a token that works for a short time. The page links you there if you paste the normal address. To pick up changes to a file, load it again.
+
+The file runs in your browser only and nothing is uploaded. The page keeps the file, not its address or the token. The browser remembers it for your next visit, and **Remove** forgets it. It runs as code in the page, so load only files you wrote or trust.
 
 You can also build your props into a local copy of the page, or render them from the command line:
 

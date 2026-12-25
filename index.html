@@ -115,8 +115,13 @@ main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,430px);gap:
 #own-list li small{font-weight:400;color:var(--muted)}
 #own-status{margin:6px 0 0;font-size:13px;color:var(--muted);min-height:1.2em}
 #own-status:empty{display:none}
+#own-status a{color:var(--ink);font-weight:700}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.own:focus-within label.btn{outline:3px solid var(--focus);outline-offset:2px}
+#own-file:focus-visible + label.btn{outline:3px solid var(--focus);outline-offset:2px}
+.own-from{display:grid;grid-template-columns:1fr auto;gap:4px 8px;align-items:center;margin-top:12px}
+.own-from label{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.own-from input{min-width:0;font-family:inherit;font-size:16px;padding:6px 9px;border:2px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.own-from button:disabled{opacity:.55;cursor:default}
 </style>
     <section class="card" aria-labelledby="h-pick">
       <h2 id="h-pick">Pick a prop</h2>
@@ -124,6 +129,11 @@ main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,430px);gap:
       <div class="own">
         <input type="file" id="own-file" class="sr-only" accept=".js,text/javascript">
         <label class="btn small" for="own-file">Load your own props…</label>
+        <form id="own-from" class="own-from" novalidate>
+          <label for="own-url">or from an address</label>
+          <input type="url" id="own-url" placeholder="https://github.com/…/my-props.js" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button type="submit" class="btn small" id="own-url-go">Load</button>
+        </form>
         <p class="own-hint">A prop file is a script that adds props, such as your own instruments; the README on GitHub says how to write one. It runs in this page, so only load files you wrote or trust. This browser remembers the files you load.</p>
         <ul id="own-list"></ul>
         <p id="own-status" role="status" aria-live="polite"></p>
@@ -3084,7 +3094,13 @@ if (typeof module !== 'undefined') module.exports = GOPHER_BASE_SEATED;
   // ---------------------------------------------------------------- your own prop files
   // Each file is a script that calls GopherGen.addProp, like src/props-*.js. Files are kept in this browser only.
   var OWN_KEY = 'gopher-prop-shop:own-props', own = [];
-  function ownSay(text) { $('own-status').textContent = text || ''; }
+  var OWN_MAX = 2 * 1024 * 1024;
+  /** what happened, optionally with a link { href, text } and more words after it */
+  function ownSay(text, link, after) {
+    var p = $('own-status');
+    p.textContent = text || '';
+    if (link) { p.appendChild(h('a', { href: link.href, target: '_blank', rel: 'noopener noreferrer', text: link.text })); p.appendChild(d.createTextNode(after || '')); }
+  }
   function runPropFile(name, text) {
     var before = G.props.map(function (p) { return p.id; });
     try {
@@ -3130,28 +3146,84 @@ if (typeof module !== 'undefined') module.exports = GOPHER_BASE_SEATED;
     listOwn();
     if (failed.length) ownSay('Could not load ' + failed.join(', ') + ' again. Load the file once more, or remove it.');
   }
+  /** run a prop file and list it; true if it added props. Loading one again under the same name replaces it. */
+  function addOwnText(name, text, whatPage) {
+    if (text.length > OWN_MAX) { ownSay(name + ' is too large for a prop file.'); return false; }
+    // GitHub's file view, say, is a web page about the file and not the script
+    if (/^\s*</.test(text.replace(/^\uFEFF/, ''))) { ownSay(whatPage); return false; }
+    var old = own.filter(function (f) { return f.name === name; });
+    old.forEach(forget);
+    var r = runPropFile(name, text);
+    if (r.error || !r.ids.length) {
+      // put the version that worked back
+      old.forEach(function (f) { own.push({ name: f.name, text: f.text, ids: runPropFile(f.name, f.text).ids || [] }); });
+      ownSay(r.error ? 'Could not load ' + name + ': ' + r.error + '.' : name + ' did not add any props.');
+      listOwn(); buildPicker();
+      select(G.get(state.prop) ? state.prop : G.props[0].id, false);
+      return false;
+    }
+    own.push({ name: name, text: text, ids: r.ids });
+    ownSay('Added ' + r.ids.length + (r.ids.length === 1 ? ' prop' : ' props') + ' from ' + name + '.');
+    keepOwn(); listOwn(); buildPicker();
+    select(r.ids[0], true);
+    return true;
+  }
   function addOwn(fileObj) {
     if (!fileObj) return;
-    if (fileObj.size > 2 * 1024 * 1024) { ownSay(fileObj.name + ' is too large for a prop file.'); return; }
+    if (fileObj.size > OWN_MAX) { ownSay(fileObj.name + ' is too large for a prop file.'); return; }
     var reader = new FileReader();
     reader.onload = function () {
-      var text = String(reader.result || '');
-      // a file saved from a web page (GitHub's file view, say) is HTML, not the script
-      if (/^\s*</.test(text.replace(/^\uFEFF/, ''))) {
-        ownSay(fileObj.name + ' is a saved web page, not the prop file itself. On GitHub, open the file and use \u201cDownload raw file\u201d.');
-        return;
-      }
-      own.filter(function (f) { return f.name === fileObj.name; }).forEach(forget);    // loading a file again replaces it
-      var r = runPropFile(fileObj.name, text);
-      if (r.error) { ownSay('Could not load ' + fileObj.name + ': ' + r.error + '.'); buildPicker(); return; }
-      if (!r.ids.length) { ownSay(fileObj.name + ' did not add any props.'); return; }
-      own.push({ name: fileObj.name, text: text, ids: r.ids });
-      keepOwn(); listOwn(); buildPicker();
-      select(r.ids[0], true);
-      ownSay('Added ' + r.ids.length + (r.ids.length === 1 ? ' prop' : ' props') + ' from ' + fileObj.name + '.');
+      addOwnText(fileObj.name, String(reader.result || ''),
+        fileObj.name + ' is a saved web page, not the prop file itself. On GitHub, open the file and use \u201cDownload raw file\u201d, or paste its address here.');
     };
     reader.onerror = function () { ownSay('Could not read ' + fileObj.name + '.'); };
     reader.readAsText(fileObj);
+  }
+
+  /**
+   * where to fetch a pasted address from: { url, name, github } or { error }. GitHub's file pages can't be read by other
+   * pages, but the same file on raw.githubusercontent.com can. `github` is the link that shows a signed-in reader the
+   * raw file; for a private repo it leads to an address with a temporary token, which works here when pasted.
+   */
+  function ownAddress(pasted) {
+    var u, m, text = pasted.trim();
+    if (/^(www\.)?github\.com\//i.test(text)) text = 'https://' + text;
+    try { u = new URL(text); } catch (e) { return { error: 'That is not a web address. It should start with https://.' }; }
+    if (u.protocol !== 'https:') return { error: 'Only https:// addresses can be loaded.' };
+    var name = u.pathname.split('/').pop() || u.hostname;
+    try { name = decodeURIComponent(name); } catch (e) { /* keep it as it is */ }
+    if (/^(www\.)?github\.com$/i.test(u.hostname)) {
+      m = /^\/([^/]+\/[^/]+)\/(?:blob|raw|blame|edit)\/(.+[^/])$/.exec(u.pathname);
+      if (!m) return { error: 'That GitHub page is not a file. Open the prop file there and copy the address of that page.' };
+      return { url: 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2], name: name, github: 'https://github.com/' + m[1] + '/raw/' + m[2] };
+    }
+    if (u.hostname === 'raw.githubusercontent.com') {
+      m = /^\/([^/]+\/[^/]+)\/(.+)$/.exec(u.pathname);
+      return { url: u.href, name: name, github: m && 'https://github.com/' + m[1] + '/raw/' + m[2], token: u.searchParams.has('token') };
+    }
+    return { url: u.href, name: name };
+  }
+  function addOwnFrom(pasted) {
+    var from = ownAddress(pasted), box = $('own-url'), go = $('own-url-go');
+    if (from.error) { ownSay(from.error); return; }
+    ownSay('Fetching ' + from.name + '\u2026');
+    go.disabled = true;
+    var stop = new AbortController(), timer = setTimeout(function () { stop.abort(); }, 15000);
+    fetch(from.url, { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-cache', signal: stop.signal }).then(function (r) {
+      if (r.ok) return r.text();
+      if (from.github && (r.status === 404 || r.status === 403 || r.status === 401)) {
+        box.value = '';      // ready for the address it asks for
+        ownSay(from.token ? 'That address has run out, or the file has moved. Get a new one: open ' : 'GitHub shows no public file there. If the repo is private, open ',
+          { href: from.github, text: 'the raw file' }, ' while signed in to GitHub, then copy the address of the page you land on and paste it here.');
+      } else ownSay('Could not load ' + from.name + ': the site answered with error ' + r.status + '.');
+      return null;
+    }).then(function (text) {
+      // the address is not kept: one for a private file holds a token
+      if (text !== null && addOwnText(from.name, text, 'That address is a web page, not a prop file.')) box.value = '';
+    }).catch(function () {
+      ownSay(stop.signal.aborted ? 'The site took too long to answer.'
+        : 'Could not fetch ' + from.name + '. You may be offline, or the site does not let other pages read it; download the file and load it from here instead.');
+    }).then(function () { clearTimeout(timer); go.disabled = false; });
   }
 
   // ---------------------------------------------------------------- start
@@ -3174,6 +3246,7 @@ if (typeof module !== 'undefined') module.exports = GOPHER_BASE_SEATED;
     select(state.prop, false);
 
     BGS.forEach(function (b) { $('bg-' + b).addEventListener('click', function () { setBackdrop(b); }); });
+    $('own-from').addEventListener('submit', function (e) { e.preventDefault(); if ($('own-url').value.trim()) addOwnFrom($('own-url').value); });
     $('own-file').addEventListener('change', function (e) { addOwn(e.target.files && e.target.files[0]); e.target.value = ''; });
     $('shuffle').addEventListener('click', shuffle);
     $('reset').addEventListener('click', function () { state.opts[state.prop] = G.defaults(state.prop); buildControls(); render(); });

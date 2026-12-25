@@ -4,7 +4,8 @@ usage: python3 tools/check_page.py [INDEX_HTML] [--shots DIR]      (needs playwr
 
 INDEX_HTML defaults to index.html in this repo. The check picks every prop and works every control, shuffles, copies
 the SVG, downloads the SVG and the PNG, loads a prop file of its own (then a saved web page, a broken file, a reload
-and Remove), and looks for sideways scrolling on a desktop and a phone. --shots saves a screenshot of each size.
+and Remove), loads others from addresses (GitHub is played by this script, so no network is needed), and looks for
+sideways scrolling on a desktop and a phone. --shots saves a screenshot of each size.
 Exits 1 if anything is wrong.
 """
 import sys, pathlib, tempfile
@@ -102,6 +103,8 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     expect('saved web page' in status() and count() == len(ids) + 1, 'own prop file: a saved web page is not explained (%s)' % status())
     give('broken.js', 'GopherGen.addProp({')
     expect('Could not load' in status(), 'own prop file: a broken file is not reported (%s)' % status())
+    give('mine.js', 'GopherGen.addProp({')
+    expect(count() == len(ids) + 1, 'own prop file: a broken new version took the working one with it')
     pg.reload()
     pg.wait_for_selector('.prop')
     pg.wait_for_timeout(300)
@@ -109,6 +112,51 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     pg.click('#own-list button')
     pg.wait_for_timeout(150)
     expect(count() == len(ids), 'own prop file: Remove left it there')
+
+    # the same from an address. This stands in for raw.githubusercontent.com: one public file, one private one that needs
+    # a token, and a page that is no script
+    where[0] = 'own props from an address'
+
+    def github(route):
+        url = route.request.url
+        head = {'access-control-allow-origin': '*', 'content-type': 'text/plain; charset=utf-8'}
+        if url == RAW + 'open/main/props/ball.js' or url == RAW + 'closed/main/ball.js?token=GOOD':
+            route.fulfill(status=200, headers=head, body=OWN)
+        elif url.endswith('/page.js'):
+            route.fulfill(status=200, headers=head, body='<!DOCTYPE html>')
+        else:
+            route.fulfill(status=404, headers=head, body='404: Not Found')
+
+    RAW, HUB = 'https://raw.githubusercontent.com/me/', 'https://github.com/me/'
+    ctx.route('https://raw.githubusercontent.com/**', github)
+    ctx.route('https://elsewhere.example/**', lambda r: r.abort())
+
+    def paste(address):
+        pg.fill('#own-url', address)
+        pg.press('#own-url', 'Enter')
+        pg.wait_for_function("() => !document.getElementById('own-url-go').disabled")
+        pg.wait_for_timeout(100)
+
+    for address in (HUB + 'open/blob/main/props/ball.js', 'github.com/me/open/blob/main/props/ball.js?plain=1#L3', HUB + 'open/raw/main/props/ball.js', RAW + 'open/main/props/ball.js'):
+        paste(address)
+        expect(count() == len(ids) + 1, 'address %s: not added (%s)' % (address, status()))
+        expect(pg.input_value('#own-url') == '', 'address: the box still holds it after loading')
+        pg.click('#own-list button')
+        pg.wait_for_timeout(100)
+    paste(HUB + 'closed/blob/main/ball.js')
+    expect('private' in status() and count() == len(ids), 'address of a private file: not explained (%s)' % status())
+    link = pg.get_attribute('#own-status a', 'href') if pg.locator('#own-status a').count() else None
+    expect(link == HUB + 'closed/raw/main/ball.js', 'address of a private file: the link goes to %s' % link)
+    paste(RAW + 'closed/main/ball.js?token=OLD')
+    expect('run out' in status(), 'address with an old token: not explained (%s)' % status())
+    paste(RAW + 'closed/main/ball.js?token=GOOD')
+    expect(count() == len(ids) + 1, 'address with a token: not added (%s)' % status())
+    expect('GOOD' not in pg.evaluate('() => JSON.stringify(localStorage)'), 'address with a token: the token was kept')
+    pg.click('#own-list button')
+    for address, words in ((RAW + 'open/main/page.js', 'web page'), (HUB + 'open', 'not a file'), ('ball.js', 'not a web address'), ('http://a.example/b.js', 'https'),
+                           ('javascript:alert(1)', 'https'), ('https://elsewhere.example/ball.js', 'Could not fetch')):
+        paste(address)
+        expect(words in status() and count() == len(ids), 'address %s: answered with "%s"' % (address, status()))
 
     side = '() => document.documentElement.scrollWidth - document.documentElement.clientWidth'
     expect(pg.evaluate(side) <= 0, 'the page scrolls sideways on a desktop')
