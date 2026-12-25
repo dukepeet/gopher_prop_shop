@@ -4,8 +4,8 @@ usage: python3 tools/check_page.py [INDEX_HTML] [--shots DIR]      (needs playwr
 
 INDEX_HTML defaults to index.html in this repo. The check picks every prop and works every control, shuffles, copies
 the SVG, downloads the SVG and the PNG, loads a prop file of its own (then a saved web page, a broken file, a reload
-and Remove), loads others from addresses (GitHub is played by this script, so no network is needed), and looks for
-sideways scrolling on a desktop and a phone. --shots saves a screenshot of each size.
+and Remove), loads others from addresses (GitHub is played by this script, so no network is needed), reloads each kind,
+and looks for sideways scrolling on a desktop and a phone. --shots saves a screenshot of each size.
 Exits 1 if anything is wrong.
 """
 import sys, pathlib, tempfile
@@ -109,7 +109,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     pg.wait_for_selector('.prop')
     pg.wait_for_timeout(300)
     expect(count() == len(ids) + 1, 'own prop file: gone after a reload')
-    pg.click('#own-list button')
+    pg.click('#own-list [aria-label^="Remove"]')
     pg.wait_for_timeout(150)
     expect(count() == len(ids), 'own prop file: Remove left it there')
 
@@ -117,11 +117,13 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     # a token, and a page that is no script
     where[0] = 'own props from an address'
 
+    served = [OWN]
+
     def github(route):
         url = route.request.url
         head = {'access-control-allow-origin': '*', 'content-type': 'text/plain; charset=utf-8'}
         if url == RAW + 'open/main/props/ball.js' or url == RAW + 'closed/main/ball.js?token=GOOD':
-            route.fulfill(status=200, headers=head, body=OWN)
+            route.fulfill(status=200, headers=head, body=served[0])
         elif url.endswith('/page.js'):
             route.fulfill(status=200, headers=head, body='<!DOCTYPE html>')
         else:
@@ -141,7 +143,7 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
         paste(address)
         expect(count() == len(ids) + 1, 'address %s: not added (%s)' % (address, status()))
         expect(pg.input_value('#own-url') == '', 'address: the box still holds it after loading')
-        pg.click('#own-list button')
+        pg.click('#own-list [aria-label^="Remove"]')
         pg.wait_for_timeout(100)
     paste(HUB + 'closed/blob/main/ball.js')
     expect('private' in status() and count() == len(ids), 'address of a private file: not explained (%s)' % status())
@@ -152,11 +154,67 @@ with sync_playwright() as p, tempfile.TemporaryDirectory() as tmp:
     paste(RAW + 'closed/main/ball.js?token=GOOD')
     expect(count() == len(ids) + 1, 'address with a token: not added (%s)' % status())
     expect('GOOD' not in pg.evaluate('() => JSON.stringify(localStorage)'), 'address with a token: the token was kept')
-    pg.click('#own-list button')
+    pg.click('#own-list [aria-label^="Remove"]')
     for address, words in ((RAW + 'open/main/page.js', 'web page'), (HUB + 'open', 'not a file'), ('ball.js', 'not a web address'), ('http://a.example/b.js', 'https'),
                            ('javascript:alert(1)', 'https'), ('https://elsewhere.example/ball.js', 'Could not fetch')):
         paste(address)
         expect(words in status() and count() == len(ids), 'address %s: answered with "%s"' % (address, status()))
+
+    # Reload: from an address, for a private file, and for a picked one
+    where[0] = 'reload'
+
+    def reload():
+        pg.click('#own-list [aria-label^="Reload"]')
+        pg.wait_for_function("() => !document.getElementById('own-url-go').disabled")
+        pg.wait_for_timeout(100)
+
+    shown = lambda: pg.text_content('#art-title')
+    kept = lambda: pg.evaluate('() => JSON.stringify(localStorage)')
+    NEWER = OWN.replace('controls: []', "controls: [GopherGen.ctl.toggle('shiny', 'Shiny', true)]")
+    TWO = NEWER + OWN.replace('check-ball', 'check-cube').replace('Check ball', 'Check cube')
+    paste(HUB + 'open/blob/main/props/ball.js')
+    reload()
+    expect('has not changed' in status(), 'reload: an unchanged file is not reported (%s)' % status())
+    served[0] = NEWER
+    reload()
+    expect('Updated' in status() and pg.locator('#ctl-shiny').is_checked(), 'reload: the new version is not shown (%s)' % status())
+    served[0] = TWO
+    reload()
+    expect(count() == len(ids) + 2 and '1 new' in status() and 'cube' in shown(), 'reload: a prop added to the file is missing (%s, %s)' % (status(), shown()))
+    pg.click('#prop-coffee-mug')
+    served[0] = NEWER
+    reload()
+    expect(count() == len(ids) + 1 and 'coffee' in shown(), 'reload: a prop dropped from the file stayed, or the choice of prop was lost (%s)' % shown())
+    served[0] = TWO + ' throw new Error("oops");'
+    reload()
+    expect(count() == len(ids) + 1 and 'still here' in status(), 'reload: a broken version did not leave the old one alone (%s)' % status())
+    pg.reload()
+    pg.wait_for_selector('.prop')
+    pg.wait_for_timeout(300)
+    served[0] = TWO
+    reload()
+    expect(count() == len(ids) + 2, 'reload: the address was forgotten when the page was opened again (%s)' % status())
+    pg.click('#own-list [aria-label^="Remove"]')
+
+    served[0] = OWN
+    paste(RAW + 'closed/main/ball.js?token=GOOD')
+    expect('closed/blob/main/ball.js' in kept() and 'token' not in kept(), 'private file: its address is not kept, or its token is')
+    reload()
+    link = pg.get_attribute('#own-status a', 'href') if pg.locator('#own-status a').count() else None
+    expect('private repo' in status() and link == HUB + 'closed/raw/main/ball.js' and count() == len(ids) + 1, 'reload of a private file: not explained (%s)' % status())
+    served[0] = NEWER
+    paste(RAW + 'closed/main/ball.js?token=GOOD')
+    expect('Updated' in status() and pg.locator('#own-list li').count() == 1, 'private file: a new address did not update it (%s)' % status())
+    pg.click('#own-list [aria-label^="Remove"]')
+
+    give('mine.js', OWN)
+    (tmp / 'mine (1).js').write_text(TWO, encoding='utf-8')
+    with pg.expect_file_chooser() as fc:
+        pg.click('#own-list [aria-label^="Reload"]')
+    fc.value.set_files(str(tmp / 'mine (1).js'))
+    pg.wait_for_timeout(250)
+    expect(count() == len(ids) + 2 and pg.locator('#own-list li').count() == 1, 'reload of a picked file: not replaced (%s)' % status())
+    pg.click('#own-list [aria-label^="Remove"]')
 
     side = '() => document.documentElement.scrollWidth - document.documentElement.clientWidth'
     expect(pg.evaluate(side) <= 0, 'the page scrolls sideways on a desktop')

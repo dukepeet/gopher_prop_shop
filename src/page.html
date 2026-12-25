@@ -113,6 +113,7 @@ main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,430px);gap:
 #own-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13.5px;font-weight:700}
 #own-list li span{min-width:0;overflow-wrap:anywhere}
 #own-list li small{font-weight:400;color:var(--muted)}
+#own-list .own-do{display:flex;gap:8px;flex:none}
 #own-status{margin:6px 0 0;font-size:13px;color:var(--muted);min-height:1.2em}
 #own-status:empty{display:none}
 #own-status a{color:var(--ink);font-weight:700}
@@ -135,6 +136,7 @@ main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,430px);gap:
           <button type="submit" class="btn small" id="own-url-go">Load</button>
         </form>
         <p class="own-hint">A prop file is a script that adds props, such as your own instruments; the README on GitHub says how to write one. It runs in this page, so only load files you wrote or trust. This browser remembers the files you load.</p>
+        <input type="file" id="own-again" hidden accept=".js,text/javascript">
         <ul id="own-list"></ul>
         <p id="own-status" role="status" aria-live="polite"></p>
       </div>
@@ -430,7 +432,9 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
   }
 
   // ---------------------------------------------------------------- your own prop files
-  // Each file is a script that calls GopherGen.addProp, like src/props-*.js. Files are kept in this browser only.
+  // Each file is a script that calls GopherGen.addProp, like src/props-*.js. Files are kept in this browser only:
+  // { name, text, ids, from, closed }. `from` is the address it came from, without any token, or null for a picked
+  // file; `closed` says that the address needed a token.
   var OWN_KEY = 'gopher-prop-shop:own-props', own = [];
   var OWN_MAX = 2 * 1024 * 1024;
   /** what happened, optionally with a link { href, text } and more words after it */
@@ -444,22 +448,32 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
     try {
       (new Function(text + '\n//# sourceURL=' + name.replace(/[^\w.-]/g, '_')))();
     } catch (e) {
+      // drop what it added before it failed
+      G.props.map(function (p) { return p.id; }).forEach(function (id) { if (before.indexOf(id) < 0) G.removeProp(id); });
       return { error: (e && e.name === 'EvalError') ? 'this page is not allowed to run scripts from files here' : String((e && e.message) || e) };
     }
     return { ids: G.props.map(function (p) { return p.id; }).filter(function (id) { return before.indexOf(id) < 0; }) };
   }
   function keepOwn() {
-    try { localStorage.setItem(OWN_KEY, JSON.stringify(own.map(function (f) { return { name: f.name, text: f.text }; }))); }
+    try { localStorage.setItem(OWN_KEY, JSON.stringify(own.map(function (f) { return { name: f.name, text: f.text, from: f.from, closed: f.closed }; }))); }
     catch (e) { ownSay('This browser would not keep the file, so it will be gone after a reload.'); }
   }
   function forget(file) {
     file.ids.forEach(function (id) { G.removeProp(id); delete extents[id]; });
     own.splice(own.indexOf(file), 1);
   }
+  function howMany(k) { return k + (k === 1 ? ' prop' : ' props'); }
+  var again = null;      // the file that the picker opened by its Reload button will replace
   function listOwn() {
     var ul = $('own-list');
     ul.textContent = '';
     own.forEach(function (f) {
+      var re = h('button', { type: 'button', 'class': 'btn small', text: 'Reload', title: f.from ? 'Fetch it again from ' + f.from : 'Pick the file again' });
+      re.setAttribute('aria-label', 'Reload ' + f.name);
+      re.addEventListener('click', function () {
+        if (f.from) addOwnFrom(f.from, f);
+        else { again = f; $('own-again').click(); }
+      });
       var rm = h('button', { type: 'button', 'class': 'btn small', text: 'Remove' });
       rm.setAttribute('aria-label', 'Remove ' + f.name);
       rm.addEventListener('click', function () {
@@ -468,7 +482,7 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
         ownSay('Removed ' + f.name + '.');
       });
       ul.appendChild(h('li', null, [h('span', null, [d.createTextNode(f.name + ' '),
-        h('small', { text: f.ids.length + (f.ids.length === 1 ? ' prop' : ' props') })]), rm]));
+        h('small', { text: howMany(f.ids.length) + (f.from ? ', ' + f.from.split('/')[2] : '') })]), h('span', { 'class': 'own-do' }, [re, rm])]));
     });
   }
   function loadSavedOwn() {
@@ -479,49 +493,67 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
       if (!f || typeof f.name !== 'string' || typeof f.text !== 'string') return;
       var r = runPropFile(f.name, f.text);
       if (r.error) failed.push(f.name);
-      else own.push({ name: f.name, text: f.text, ids: r.ids });
+      own.push({ name: f.name, text: f.text, ids: r.ids || [], from: typeof f.from === 'string' && /^https:/.test(f.from) ? f.from : null, closed: f.closed === true });
     });
     listOwn();
-    if (failed.length) ownSay('Could not load ' + failed.join(', ') + ' again. Load the file once more, or remove it.');
+    if (failed.length) ownSay('Could not run ' + failed.join(', ') + ' this time. Reload it, or remove it.');
   }
-  /** run a prop file and list it; true if it added props. Loading one again under the same name replaces it. */
-  function addOwnText(name, text, whatPage) {
+  /**
+   * run a prop file and list it; true if that worked. It takes the place of a file loaded before under the same name,
+   * and of `over`, the one being reloaded. src: { from, closed }, as kept with the file.
+   */
+  function addOwnText(name, text, whatPage, src, over) {
     if (text.length > OWN_MAX) { ownSay(name + ' is too large for a prop file.'); return false; }
     // GitHub's file view, say, is a web page about the file and not the script
     if (/^\s*</.test(text.replace(/^\uFEFF/, ''))) { ownSay(whatPage); return false; }
-    var old = own.filter(function (f) { return f.name === name; });
-    old.forEach(forget);
-    var r = runPropFile(name, text);
+    var old = own.filter(function (f) { return f === over || f.name === name; });
+    if (old.length === 1 && old[0].text === text && old[0].ids.length) {
+      // the same file: at most, where it comes from is news
+      old[0].name = name;
+      if (src.from) { old[0].from = src.from; old[0].closed = src.closed; }
+      ownSay(name + ' has not changed.' + (/^https:\/\/github\.com\//.test(old[0].from || '') ? ' GitHub can take five minutes to pass on a new version.' : ''));
+      keepOwn(); listOwn();
+      return true;
+    }
+    var place = old.length ? own.indexOf(old[0]) : own.length, had = [];
+    old.forEach(function (f) { had = had.concat(f.ids); forget(f); });
+    var r = runPropFile(name, text), stay = state.prop;
     if (r.error || !r.ids.length) {
       // put the version that worked back
-      old.forEach(function (f) { own.push({ name: f.name, text: f.text, ids: runPropFile(f.name, f.text).ids || [] }); });
-      ownSay(r.error ? 'Could not load ' + name + ': ' + r.error + '.' : name + ' did not add any props.');
+      old.forEach(function (f, i) { f.ids = runPropFile(f.name, f.text).ids || []; own.splice(place + i, 0, f); });
+      ownSay((r.error ? 'Could not load ' + name + ': ' + r.error + '.' : name + ' did not add any props.') + (old.length ? ' The version you had is still here.' : ''));
       listOwn(); buildPicker();
-      select(G.get(state.prop) ? state.prop : G.props[0].id, false);
+      select(G.get(stay) ? stay : G.props[0].id, false);
       return false;
     }
-    own.push({ name: name, text: text, ids: r.ids });
-    ownSay('Added ' + r.ids.length + (r.ids.length === 1 ? ' prop' : ' props') + ' from ' + name + '.');
+    own.splice(place, 0, { name: name, text: text, ids: r.ids, from: src.from || null, closed: !!src.closed });
+    // options set for a prop may no longer fit its new version
+    r.ids.forEach(function (id) { if (state.opts[id]) state.opts[id] = G.sanitise(id, state.opts[id]); });
+    var fresh = r.ids.filter(function (id) { return had.indexOf(id) < 0; });
+    ownSay(old.length ? 'Updated ' + name + ': ' + howMany(r.ids.length) + (fresh.length ? ', ' + fresh.length + ' new' : '') + '.' : 'Added ' + howMany(r.ids.length) + ' from ' + name + '.');
     keepOwn(); listOwn(); buildPicker();
-    select(r.ids[0], true);
+    // stay on the prop being looked at when its file is reloaded, unless the file brought something new
+    if (old.length && !fresh.length && G.get(stay)) select(stay, false); else select(fresh[0] || r.ids[0], true);
     return true;
   }
-  function addOwn(fileObj) {
+  function addOwn(fileObj, over) {
     if (!fileObj) return;
     if (fileObj.size > OWN_MAX) { ownSay(fileObj.name + ' is too large for a prop file.'); return; }
     var reader = new FileReader();
     reader.onload = function () {
       addOwnText(fileObj.name, String(reader.result || ''),
-        fileObj.name + ' is a saved web page, not the prop file itself. On GitHub, open the file and use \u201cDownload raw file\u201d, or paste its address here.');
+        fileObj.name + ' is a saved web page, not the prop file itself. On GitHub, open the file and use \u201cDownload raw file\u201d, or paste its address here.', {}, over);
     };
     reader.onerror = function () { ownSay('Could not read ' + fileObj.name + '.'); };
     reader.readAsText(fileObj);
   }
 
   /**
-   * where to fetch a pasted address from: { url, name, github } or { error }. GitHub's file pages can't be read by other
+   * where to fetch a pasted address from: { url, name, github, token, keep } or { error }. GitHub's file pages can't be read by other
    * pages, but the same file on raw.githubusercontent.com can. `github` is the link that shows a signed-in reader the
    * raw file; for a private repo it leads to an address with a temporary token, which works here when pasted.
+   * `keep` is the address to remember for Reload. It never holds a token: a query on any other site might, so an
+   * address with one isn't kept.
    */
   function ownAddress(pasted) {
     var u, m, text = pasted.trim();
@@ -533,15 +565,16 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
     if (/^(www\.)?github\.com$/i.test(u.hostname)) {
       m = /^\/([^/]+\/[^/]+)\/(?:blob|raw|blame|edit)\/(.+[^/])$/.exec(u.pathname);
       if (!m) return { error: 'That GitHub page is not a file. Open the prop file there and copy the address of that page.' };
-      return { url: 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2], name: name, github: 'https://github.com/' + m[1] + '/raw/' + m[2] };
+      return { url: 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2], name: name, github: 'https://github.com/' + m[1] + '/raw/' + m[2], keep: 'https://github.com/' + m[1] + '/blob/' + m[2] };
     }
     if (u.hostname === 'raw.githubusercontent.com') {
       m = /^\/([^/]+\/[^/]+)\/(.+)$/.exec(u.pathname);
-      return { url: u.href, name: name, github: m && 'https://github.com/' + m[1] + '/raw/' + m[2], token: u.searchParams.has('token') };
+      return { url: u.href, name: name, github: m && 'https://github.com/' + m[1] + '/raw/' + m[2], token: u.searchParams.has('token'), keep: m && 'https://github.com/' + m[1] + '/blob/' + m[2] };
     }
-    return { url: u.href, name: name };
+    return { url: u.href, name: name, keep: u.search || u.username || u.password ? null : u.origin + u.pathname };
   }
-  function addOwnFrom(pasted) {
+  /** fetch an address and load what is there; over: the file being reloaded, if it is one */
+  function addOwnFrom(pasted, over) {
     var from = ownAddress(pasted), box = $('own-url'), go = $('own-url-go');
     if (from.error) { ownSay(from.error); return; }
     ownSay('Fetching ' + from.name + '\u2026');
@@ -551,13 +584,12 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
       if (r.ok) return r.text();
       if (from.github && (r.status === 404 || r.status === 403 || r.status === 401)) {
         box.value = '';      // ready for the address it asks for
-        ownSay(from.token ? 'That address has run out, or the file has moved. Get a new one: open ' : 'GitHub shows no public file there. If the repo is private, open ',
-          { href: from.github, text: 'the raw file' }, ' while signed in to GitHub, then copy the address of the page you land on and paste it here.');
+        ownSay(from.token ? 'That address has run out, or the file has moved. Get a new one: open ' : over && over.closed ? from.name + ' is in a private repo, so GitHub wants a new address each time. Open ' : 'GitHub shows no public file there. If the repo is private, open ',
+          { href: from.github, text: 'the raw file' }, ' while signed in to GitHub, then copy the address of the page you land on and paste it ' + (over ? 'into the box above.' : 'here.'));
       } else ownSay('Could not load ' + from.name + ': the site answered with error ' + r.status + '.');
       return null;
     }).then(function (text) {
-      // the address is not kept: one for a private file holds a token
-      if (text !== null && addOwnText(from.name, text, 'That address is a web page, not a prop file.')) box.value = '';
+      if (text !== null && addOwnText(from.name, text, 'That address is a web page, not a prop file.', { from: from.keep, closed: from.token }, over) && !over) box.value = '';
     }).catch(function () {
       ownSay(stop.signal.aborted ? 'The site took too long to answer.'
         : 'Could not fetch ' + from.name + '. You may be offline, or the site does not let other pages read it; download the file and load it from here instead.');
@@ -585,6 +617,7 @@ textarea{display:block;width:100%;margin-top:8px;padding:8px;border:2px solid va
 
     BGS.forEach(function (b) { $('bg-' + b).addEventListener('click', function () { setBackdrop(b); }); });
     $('own-from').addEventListener('submit', function (e) { e.preventDefault(); if ($('own-url').value.trim()) addOwnFrom($('own-url').value); });
+    $('own-again').addEventListener('change', function (e) { addOwn(e.target.files && e.target.files[0], own.indexOf(again) < 0 ? null : again); e.target.value = ''; });
     $('own-file').addEventListener('change', function (e) { addOwn(e.target.files && e.target.files[0]); e.target.value = ''; });
     $('shuffle').addEventListener('click', shuffle);
     $('reset').addEventListener('click', function () { state.opts[state.prop] = G.defaults(state.prop); buildControls(); render(); });
