@@ -42,6 +42,7 @@ For whoever picks this up next, with or without the chats it was built in. The R
 - The near hand comes in from the left: base about 35 left of the tip and 12 above it, width 19.5.
 - The far hand comes in from the right: base about 35 right of the tip and 9 above it, width 18.5, `flip: true`. To reach for something on the right, start it at about x 350 and leave `flip` out.
 - For hats, `GopherGen.headTop(x)` gives the crown's height.
+- Clothes go over the body in `prop`, a few units outside its outline (see `BODY` in `props-space.js`), with a sleeve for the tail. If they need gloves, hide both hands and draw arms in `top`, as the space suit does.
 
 **The seated gopher** faces right and away from us.
 

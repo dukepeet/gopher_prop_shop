@@ -18,6 +18,9 @@ Hand the Go gopher a prop, tune it, take the SVG.
   <img src="examples/server-rack.svg" alt="Gopher plugging a cable into a server rack" width="250">
   <img src="examples/pipeline.svg" alt="Gopher with a coffee, pointing at a pipeline dashboard" width="250">
 </p>
+<p>
+  <img src="examples/space-suit.svg" alt="Gopher in a white and orange space suit, planting a flag on the moon" width="380">
+</p>
 
 **Try it:** <https://dukepeet.github.io/gopher_prop_shop/>
 
@@ -25,12 +28,13 @@ Or download [`index.html`](index.html) and open it in a browser. It is one self-
 
 ## What it does
 
-- Nineteen props in five groups:
+- Twenty props in six groups:
   - **Guitars:** acoustic, electric, bass and ukulele.
   - **Band:** snare drum, keyboard, microphone, a patchable synth and a piano.
   - **Everyday:** laptop, coffee mug, book and painting.
   - **Gaming:** gaming laptop, gaming desk and a console with a flat-screen or retro TV.
   - **DevOps:** a ship's wheel (a helm, as its brass nameplate says) with stacked containers and a captain's hat, a server rack being patched, and a pipeline dashboard that can be green, deploying or failed.
+  - **Space:** a space suit with a bubble helmet and a backpack, planting a flag on the moon, flying, or on its own.
 - Two gophers to put them on. The standing one faces you and holds the prop. The seated one is seen from behind on a stool, at whatever it plays: the piano and the gaming desk use it.
 - Each prop has its own options. All have a colour, most of the ones it holds have size and tilt, and some have extras such as headphones, patch cables, a beret or music notes.
 - You can load prop files of your own, which stay on your machine (see **Your own props**).
